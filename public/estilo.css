@@ -401,3 +401,11 @@ footer details p { margin-top: 6px; }
 .aviso-agenda { margin: 8px 14px 0; padding: 10px 12px; border-radius: 12px; background: #fff6cc; font-size: 12px; line-height: 1.45; }
 body[data-agendado="1"] #iniciar, body[data-agendado="1"] #vigiar { display: none; }
 .onibus.escolhido { border-color: var(--grafite) !important; background: var(--limao); z-index: 5 !important; padding: 4px 9px; box-shadow: 0 0 0 3px var(--grafite), 0 4px 12px #0005; }
+
+/* ônibus chegando no seu ponto: minutos + bolinha verde piscando; os outros, cinza (só a posição) */
+.onibus .pisca { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 0 #16a34a99; animation: pisca 1.4s infinite; flex: none; }
+@keyframes pisca { 0% { box-shadow: 0 0 0 0 #16a34a99; opacity: 1; } 70% { box-shadow: 0 0 0 7px #16a34a00; opacity: .55; } 100% { box-shadow: 0 0 0 0 #16a34a00; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .onibus .pisca { animation: none; } }
+.onibus.chegando span { color: #15803d; font-weight: 700; }
+.onibus.so-posicao { background: #e7e5e0; border-color: #9a978f; color: #6b6862; box-shadow: 0 2px 5px #0002; min-width: 28px; height: 28px; padding: 0 5px; }
+.onibus.so-posicao .ic { width: 15px; height: 15px; opacity: .8; }

@@ -710,10 +710,14 @@ function desenharMapa(i, mover) {
     // poucos carros no mapa: os que têm previsão primeiro
     const previstos = new Set(dados.chegadas.map((c) => c.prefixo));
     // só quem ainda vem para o seu ponto (o servidor já tirou quem está fora do trajeto)
-    for (const bus of dados.veiculos.filter((v) => v.vindo !== false).sort((a, b) => previstos.has(b.prefixo) - previstos.has(a.prefixo)).slice(0, 4)) {
-      const eta = dados.chegadas.find((c) => c.prefixo === bus.prefixo);
-      const marca = el('div', `onibus${bus.prefixo === proximo ? ' proximo' : ''}`, icone('onibus'), eta && el('span', null, `${eta.minutos} min`));
-      marca.title = `${t.codigo}, carro ${bus.prefixo}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
+    // quem vem para o seu ponto: com os minutos e a bolinha verde; os outros, em cinza, só mostram onde estão
+    const vem = dados.veiculos.filter((v) => v.vindo !== false).sort((a, b) => previstos.has(b.prefixo) - previstos.has(a.prefixo)).slice(0, 5);
+    const passaram = dados.veiculos.filter((v) => v.vindo === false).slice(0, 3);
+    for (const bus of [...vem, ...passaram]) {
+      const eta = bus.vindo !== false && dados.chegadas.find((c) => c.prefixo === bus.prefixo);
+      const marca = el('div', `onibus${bus.prefixo === proximo ? ' proximo' : ''}${eta ? ' chegando' : ' so-posicao'}`, icone('onibus'),
+        eta && el('i', 'pisca'), eta && el('span', null, eta.minutos <= 0 ? 'agora' : `${eta.minutos} min`));
+      marca.title = `${t.codigo}, carro ${bus.prefixo}${eta ? `, chega no seu ponto em ${eta.minutos} min` : bus.vindo === false ? ', já passou do seu ponto' : ''}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
       marca.style.zIndex = bus.prefixo === proximo ? '3' : '2';
       marca.onclick = () => abrirLinha({ r: t.linha, d: t.sentido, p: t.padrao, parada: t.embarque.id, foco: bus.prefixo });
       marcas.push(mapa.marcador(marca, bus));
@@ -1048,6 +1052,10 @@ function desenharCarros(d) {
     const caixa = marca.getElement();
     caixa.querySelector('span').textContent = texto || '';
     caixa.querySelector('span').hidden = !texto;
+    caixa.classList.toggle('chegando', Boolean(texto));
+    caixa.classList.toggle('so-posicao', !texto);
+    if (texto && !caixa.querySelector('.pisca')) caixa.insertBefore(el('i', 'pisca'), caixa.querySelector('span'));
+    if (!texto) caixa.querySelector('.pisca')?.remove();
     caixa.title = `${f.codigo}, carro ${v.prefixo}`;
     caixa.onclick = () => { aberta.foco = v.prefixo; aberta.moveu = false; focarCarro(marca.v); };
   }
@@ -1240,6 +1248,8 @@ function desenharPonto(vivo) {
     caixa.style.borderColor = corDaLinha(c.x);
     caixa.querySelector('.cod').textContent = c.x.codigo.split('-')[0];
     caixa.querySelector('span').textContent = c.minutos <= 0 ? 'agora' : `${c.minutos} min`;
+    caixa.classList.add('chegando');
+    if (!caixa.querySelector('.pisca')) caixa.insertBefore(el('i', 'pisca'), caixa.querySelector('span'));
     caixa.title = `${c.x.codigo}, carro ${c.prefixo}`;
     caixa.onclick = () => abrirLinha({ r: c.x.r, d: c.x.d, p: c.x.p, parada: f.id, foco: c.prefixo });
   }

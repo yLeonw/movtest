@@ -138,3 +138,12 @@ test('atraso medido no caminho do ônibus: compara o trânsito de agora com o t�
     assert.equal(pedidos, 1);
   } finally { srv.close(); process.env = antes; }
 });
+
+test('previsão muito diferente da posição no mapa: vale a conta pelo GPS', async () => {
+  const { juntar } = await import('../lib/aovivo.js');
+  const lista = juntar(
+    [{ prefixo: 'A', minutos: 60, fonte: 'sptrans' }, { prefixo: 'B', minutos: 12, fonte: 'sptrans' }, { prefixo: 'Z', minutos: 200, fonte: 'sptrans' }],
+    [{ prefixo: 'A', minutos: 7, fonte: 'estimativa' }, { prefixo: 'B', minutos: 10, fonte: 'estimativa' }, { prefixo: 'C', minutos: 25, fonte: 'estimativa' }],
+  );
+  assert.deepEqual(lista.map((x) => [x.prefixo, x.minutos, x.fonte]), [['A', 7, 'estimativa'], ['B', 12, 'sptrans'], ['C', 25, 'estimativa']]);
+});
