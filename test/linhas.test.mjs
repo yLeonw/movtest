@@ -114,3 +114,27 @@ test('ônibus fora do trajeto somem; quem já passou do seu ponto vai para o fim
   const lista = separar(rede, rede.padroes[0], '3', [em('passou', -46.632), em('longe', -46.649), em('perto', -46.641), em('fora', -46.64, -23.56)]);
   assert.deepEqual(lista.map((v) => [v.prefixo, v.vindo]), [['perto', true], ['longe', true], ['passou', false]]);
 });
+
+test('atraso medido no caminho do ônibus: compara o trânsito de agora com o típico', async () => {
+  const { createServer } = await import('node:http');
+  const { medirAtrasos, aplicar } = await import('../lib/transito.js');
+  let pedidos = 0;
+  const srv = createServer((req, res) => {
+    pedidos++;
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ routes: [{ summary: { travelTimeInSeconds: 900, liveTrafficIncidentsTravelTimeInSeconds: 900, historicTrafficTravelTimeInSeconds: 600 } }] }));
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const antes = { ...process.env };
+  try {
+    process.env.TOMTOM_BASE = `http://127.0.0.1:${srv.address().port}`; process.env.TOMTOM_KEY = 'k';
+    const trecho = () => ({ modo: 'onibus', linha: 'X', sentido: 0, embarque: { id: 'a' }, desembarque: { id: 'b' }, minutosViagem: 20, tracado: [[-23.55, -46.65], [-23.55, -46.6]] });
+    const opcoes = [{ total: 30, custo: 30, trechos: [trecho()] }];
+    await medirAtrasos(opcoes);
+    aplicar(opcoes, [], []);
+    assert.equal(opcoes[0].trechos[0].atraso, 10); // 20 min × (900/600 − 1)
+    assert.equal(opcoes[0].total, 40);
+    await medirAtrasos([{ trechos: [trecho()] }]); // o mesmo trecho logo depois não gasta outra consulta
+    assert.equal(pedidos, 1);
+  } finally { srv.close(); process.env = antes; }
+});

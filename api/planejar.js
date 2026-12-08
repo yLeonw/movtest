@@ -1,6 +1,6 @@
 import { rede } from '../lib/rede.js';
 import { planejar } from '../lib/planejador.js';
-import { incidentes, temTransito, aplicar, fatorMedio } from '../lib/transito.js';
+import { incidentes, temTransito, aplicar, fatorMedio, medirAtrasos } from '../lib/transito.js';
 import { listar } from '../lib/alertas.js';
 import { agoraSP } from '../lib/planejador.js';
 
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     }
     if (resposta.opcoes.length && !agendado) {
       // trânsito e avisos são um extra: se falharem, a rota sai mesmo assim
-      const [lista, avisos] = await Promise.all([incidentes().catch(() => []), listar().catch(() => [])]);
+      const [lista, avisos] = await Promise.all([incidentes().catch(() => []), listar().catch(() => []), medirAtrasos(resposta.opcoes).catch(() => {})]);
       aplicar(resposta.opcoes, lista, avisos);
     }
     res.end(JSON.stringify({ ...resposta, transito: temTransito(), ...(media && { agendado: { fator: Math.round(media.fator * 100) / 100, fonte: media.fonte } }) }));
