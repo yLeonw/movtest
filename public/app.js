@@ -709,7 +709,8 @@ function desenharMapa(i, mover) {
     if (vindo && Math.hypot(vindo.lat - t.embarque.lat, vindo.lon - t.embarque.lon) < 0.012) area.push(vindo);
     // poucos carros no mapa: os que têm previsão primeiro
     const previstos = new Set(dados.chegadas.map((c) => c.prefixo));
-    for (const bus of [...dados.veiculos].sort((a, b) => previstos.has(b.prefixo) - previstos.has(a.prefixo)).slice(0, 6)) {
+    // só quem ainda vem para o seu ponto (o servidor já tirou quem está fora do trajeto)
+    for (const bus of dados.veiculos.filter((v) => v.vindo !== false).sort((a, b) => previstos.has(b.prefixo) - previstos.has(a.prefixo)).slice(0, 4)) {
       const eta = dados.chegadas.find((c) => c.prefixo === bus.prefixo);
       const marca = el('div', `onibus${bus.prefixo === proximo ? ' proximo' : ''}`, icone('onibus'), eta && el('span', null, `${eta.minutos} min`));
       marca.title = `${t.codigo}, carro ${bus.prefixo}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
@@ -1250,6 +1251,27 @@ function desenharPonto(vivo) {
   }
 }
 
+/** O trajeto que falta para o ônibus escolhido fica em destaque; o que ele já andou fica cinza */
+function realcarCarro(v) {
+  const f = aberta.ficha, cor = corDaLinha(f), pts = f.tracado;
+  let k = 0, melhor = Infinity;
+  pts.forEach(([lat, lon], i) => { const d = (lat - v.lat) ** 2 + (lon - v.lon) ** 2; if (d < melhor) { melhor = d; k = i; } });
+  const feito = pts.slice(0, k + 1), falta = [[v.lat, v.lon], ...pts.slice(k + 1)];
+  const paradas = f.paradas.map((p, i) => ({ ...p, cor, ponta: i === 0 || i === f.paradas.length - 1 }));
+  mapa.rota([
+    ...(feito.length > 1 ? [{ tipo: 'onibus', cor: '#b8b5ad', pontos: feito }] : []),
+    { tipo: 'onibus', cor, pontos: pts },
+    { tipo: 'destaque', cor, pontos: falta },
+  ].filter((l) => l.pontos.length > 1), paradas);
+  for (const [prefixo, m] of aberta.marcas) m.getElement().classList.toggle('escolhido', prefixo === v.prefixo);
+}
+function tirarRealce() {
+  if (!aberta) return;
+  for (const m of aberta.marcas.values()) m.getElement().classList.remove('escolhido');
+  const f = aberta.ficha, cor = corDaLinha(f);
+  mapa?.rota([{ tipo: 'onibus', cor, pontos: f.tracado }], f.paradas.map((p, k) => ({ ...p, cor, ponta: k === 0 || k === f.paradas.length - 1 })));
+}
+
 /** Balão do ônibus escolhido: próxima parada e quanto falta para o seu ponto */
 function focarCarro(v) {
   if (!mapa || !aberta) return;
@@ -1261,6 +1283,7 @@ function focarCarro(v) {
   if (v.paraSeuPonto != null && !v.noInicio) partes.push(el('p', null, `Chega no seu ponto em ${v.paraSeuPonto} min`));
   if (v.acessivel) partes.push(el('small', null, 'Com acesso para cadeira de rodas'));
   mapa.balao(v, el('div', 'balao-carro', ...partes));
+  realcarCarro(v);
   aberta.proxima?.remove();
   aberta.proxima = v.proxima && !v.noInicio ? mapa.marcador(el('div', 'proxima-parada', 'Próxima parada'), v.proxima, { anchor: 'bottom', offset: [0, -6] }) : null;
   if (!aberta.moveu) {
@@ -1597,7 +1620,7 @@ criarMapa('mapa').then((m) => {
     if (mapa.segurouAgora() || e.originalEvent?.target?.closest?.('.maplibregl-marker')) return;
     if (!$('camadas').hidden || !$('avisar').hidden) return fecharFlutuantes();
     mapa.fecharBalao();
-    if (aberta) { aberta.foco = null; aberta.proxima?.remove(); aberta.proxima = null; }
+    if (aberta?.foco) { aberta.foco = null; aberta.proxima?.remove(); aberta.proxima = null; tirarRealce(); }
     if (!$('mira').hidden || nav) return;
     const noPonto = mapa.tocados(e.point, ['pontos'])[0];
     if (noPonto) return abrirPonto(listaPontos[noPonto.properties.i]);

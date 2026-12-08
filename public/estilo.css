@@ -3,7 +3,7 @@
 @font-face { font-family: 'Poppins'; font-weight: 500; font-display: swap; src: url(vendor/poppins-500.woff2) format('woff2'); }
 @font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url(vendor/poppins-600.woff2) format('woff2'); }
 @font-face { font-family: 'Poppins'; font-weight: 800; font-display: swap; src: url(vendor/poppins-800.woff2) format('woff2'); }
-:root {
+:root { color-scheme: light;
   --amarelo: #ffc800; --grafite: #232227; --limao: #eeff00; --branco: #fff; --nevoa: #f4f3ef;
   --borda: #e6e4dd; --suave: #67646d; --azul: #2563eb; --vermelho: #c62f25; --verde: #0f7a52;
   --largura: 416px; --folha: 60dvh; --sombra: 0 10px 30px #1d1a1030;
@@ -390,9 +390,13 @@ footer details p { margin-top: 6px; }
 
 #lista, #detalhe, #ponto, #linha { min-width: 0; max-width: 100%; }
 .linha1 > *, .linha2 > * { min-width: 0; }
-#quando-linha { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; }
-#quando-linha select, #quando-linha input { min-height: 38px; padding: 0 10px; border: 0; border-radius: 12px; background: #ffffffd9; font: inherit; font-size: 13px; color: var(--grafite); }
-#quando-linha input { flex: 1; min-width: 0; }
-#quando-linha .ic { width: 18px; height: 18px; }
+/* agendar: tudo em grafite e branco, sem as cores do sistema; o campo de data quebra para a linha de baixo */
+#quando-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; padding: 0 2px; color: var(--grafite); }
+#quando-linha .ic { flex: none; width: 18px; height: 18px; }
+#quando-linha select, #quando-linha input { color-scheme: light; appearance: none; -webkit-appearance: none; min-height: 40px; padding: 0 12px; border: 1.5px solid var(--grafite); border-radius: 12px; background: var(--branco); color: var(--grafite); font: inherit; font-size: 13.5px; font-weight: 600; }
+#quando-linha select { flex: 1; min-width: 0; padding-right: 30px; background: var(--branco) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23232227' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; }
+#quando-linha input { flex: 1 1 100%; width: 100%; min-width: 0; box-sizing: border-box; }
+#quando-linha input::-webkit-calendar-picker-indicator { opacity: .8; }
 .aviso-agenda { margin: 8px 14px 0; padding: 10px 12px; border-radius: 12px; background: #fff6cc; font-size: 12px; line-height: 1.45; }
 body[data-agendado="1"] #iniciar, body[data-agendado="1"] #vigiar { display: none; }
+.onibus.escolhido { border-color: var(--grafite) !important; background: var(--limao); z-index: 5 !important; padding: 4px 9px; box-shadow: 0 0 0 3px var(--grafite), 0 4px 12px #0005; }

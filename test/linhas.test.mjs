@@ -45,11 +45,10 @@ test('situa os carros: quem chega primeiro no seu ponto vem na frente', () => {
     em('passou', -46.629), em('longe', -46.649), em('perto', -46.641),
     em('fora', -46.64, { lat: -23.60 }), em('velho', -46.645, { atualizado: '2000-01-01T00:00:00Z' }),
   ], '3');
-  assert.deepEqual(lista.map((v) => v.prefixo), ['perto', 'longe', 'passou', 'fora']);
+  assert.deepEqual(lista.map((v) => v.prefixo), ['perto', 'longe', 'passou']); // 'fora' some
   assert.equal(lista[0].paraSeuPonto, 1);
   assert.equal(lista[0].perto, 'P2');
   assert.equal(lista[2].paraSeuPonto, null);
-  assert.equal(lista[3].perto, null);
   assert.equal(lista.find((v) => v.prefixo === 'longe').noInicio, false);
   assert.equal(situar(rede, 0, [em('parado', -46.65)], '1')[0].noInicio, true);
 });
@@ -108,3 +107,10 @@ test('trânsito médio pela TomTom: compara tempo típico com tempo livre; sem a
   } finally { srv.close(); process.env = antes; }
 });
 const fetchMedio = (f, de, para) => f(de, para, { dia: 3, seg: 8.5 * 3600, data: '2026-12-09' });
+
+test('ônibus fora do trajeto somem; quem já passou do seu ponto vai para o fim', async () => {
+  const { separar } = await import('../lib/aovivo.js');
+  const em = (prefixo, lon, lat = -23.55) => ({ prefixo, lat, lon });
+  const lista = separar(rede, rede.padroes[0], '3', [em('passou', -46.632), em('longe', -46.649), em('perto', -46.641), em('fora', -46.64, -23.56)]);
+  assert.deepEqual(lista.map((v) => [v.prefixo, v.vindo]), [['perto', true], ['longe', true], ['passou', false]]);
+});

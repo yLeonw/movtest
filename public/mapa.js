@@ -44,8 +44,11 @@ export async function criarMapa(id) {
   mapa.addSource('paradas-rota', { type: 'geojson', data: vazio() });
   mapa.addSource('pontos', { type: 'geojson', data: vazio() });
   const redondo = { 'line-cap': 'round', 'line-join': 'round' };
-  mapa.addLayer({ id: 'rota-borda', type: 'line', source: 'rota', filter: ['!=', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': '#fff', 'line-width': 11 } });
-  mapa.addLayer({ id: 'rota-linha', type: 'line', source: 'rota', filter: ['!=', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': ['get', 'cor'], 'line-width': 6.5 } });
+  mapa.addLayer({ id: 'rota-borda', type: 'line', source: 'rota', filter: ['!', ['in', ['get', 'tipo'], ['literal', ['pe', 'destaque']]]], layout: redondo, paint: { 'line-color': '#fff', 'line-width': 11 } });
+  mapa.addLayer({ id: 'rota-linha', type: 'line', source: 'rota', filter: ['!', ['in', ['get', 'tipo'], ['literal', ['pe', 'destaque']]]], layout: redondo, paint: { 'line-color': ['get', 'cor'], 'line-width': 6.5 } });
+  // o trajeto do ônibus escolhido: faixa grossa grafite com miolo limão, bem diferente das linhas comuns
+  mapa.addLayer({ id: 'destaque-borda', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'destaque'], layout: redondo, paint: { 'line-color': '#232227', 'line-width': 13 } });
+  mapa.addLayer({ id: 'destaque-linha', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'destaque'], layout: redondo, paint: { 'line-color': '#eeff00', 'line-width': 6 } });
   mapa.addLayer({ id: 'rota-pe-borda', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': '#fff', 'line-width': 9, 'line-dasharray': [0, 1.7] } });
   mapa.addLayer({ id: 'rota-pe', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': '#2563eb', 'line-width': 5.5, 'line-dasharray': [0, 2.8] } });
   mapa.addLayer({ id: 'paradas-rota', type: 'circle', source: 'paradas-rota', paint: { 'circle-radius': ['case', ['get', 'ponta'], 7, 3.5], 'circle-color': '#fff', 'circle-stroke-color': ['get', 'cor'], 'circle-stroke-width': ['case', ['get', 'ponta'], 4, 2] } });
