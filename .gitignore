@@ -1,0 +1,17 @@
+node_modules/
+.env
+token.txt
+apilib.txt
+data/
+gtfs.zip
+enderecos.zip
+public/vendor/
+.vercel/
+emtu.zip
+tomtom.txt
+data-local/
+*.apk
+*.keystore
+*.parte
+chaves.env
+Cofre.java

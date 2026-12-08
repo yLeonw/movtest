@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffc800">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="description" content="Rotas de ônibus em São Paulo e região, com ônibus ao vivo no mapa.">
+<title>Mov Test: rotas de ônibus ao vivo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-tela="inicio">
+<div id="mapa" role="region" aria-label="Mapa"></div>
+
+<nav id="controles" aria-label="Botões do mapa">
+  <button type="button" id="botao-camadas" data-icone="camadas" aria-label="O que mostrar no mapa" aria-expanded="false" aria-controls="camadas"></button>
+  <button type="button" id="botao-eu" data-icone="gps" aria-label="Mostrar onde estou"></button>
+  <button type="button" id="botao-rota" data-icone="rota" aria-label="Ver a rota inteira" hidden></button>
+  <button type="button" id="botao-avisar" data-icone="avisar" aria-label="Avisar um problema na rua" hidden></button>
+</nav>
+
+<section id="camadas" class="flutua" aria-label="O que mostrar no mapa" hidden>
+  <header><strong>No mapa</strong><button type="button" data-fechar data-icone="fechar" aria-label="Fechar"></button></header>
+  <button type="button" id="ligar-pontos" class="chave" role="switch" aria-checked="true"><span data-icone="ponto"></span>Pontos de ônibus<i></i></button>
+  <button type="button" id="ligar-transito" class="chave" role="switch" aria-checked="false" hidden><span data-icone="transito"></span>Trânsito nas ruas<i></i></button>
+  <p id="legenda-transito" hidden>Cor das ruas agora: <span><i class="livre"></i>livre</span> <span><i class="lento"></i>lento</span> <span><i class="parado"></i>parado</span></p>
+  <button type="button" id="abrir-waze" class="item"><span data-icone="eu"></span>Ver trânsito no Waze</button>
+  <button type="button" id="abrir-perto" class="item" hidden><span data-icone="perto"></span>Lugares perto</button>
+</section>
+
+<section id="perto" class="flutua" aria-label="Lugares perto" hidden>
+  <header><strong id="perto-titulo">Lugares perto</strong><button type="button" data-fechar data-icone="fechar" aria-label="Fechar"></button></header>
+  <div class="tipos">
+    <button type="button" data-tipo="farmacia"><span data-icone="farmacia"></span>Farmácia</button>
+    <button type="button" data-tipo="mercado"><span data-icone="mercado"></span>Mercado</button>
+    <button type="button" data-tipo="saude"><span data-icone="saude"></span>Saúde</button>
+    <button type="button" data-tipo="padaria"><span data-icone="padaria"></span>Padaria</button>
+    <button type="button" data-tipo="banco"><span data-icone="banco"></span>Banco</button>
+  </div>
+  <ul id="perto-lista"></ul>
+</section>
+
+<section id="avisar" class="flutua" aria-label="Avisar um problema" hidden>
+  <header><strong>O que está acontecendo?</strong><button type="button" data-fechar data-icone="fechar" aria-label="Fechar"></button></header>
+  <div class="tipos-aviso">
+    <button type="button" data-aviso="acidente"><span data-icone="acidente"></span>Acidente</button>
+    <button type="button" data-aviso="engarrafado"><span data-icone="engarrafado"></span>Trânsito parado</button>
+    <button type="button" data-aviso="buraco"><span data-icone="buraco"></span>Buraco</button>
+    <button type="button" data-aviso="alagamento"><span data-icone="alagamento"></span>Alagamento</button>
+    <button type="button" data-aviso="obra"><span data-icone="obra"></span>Obra</button>
+    <button type="button" data-aviso="interditado"><span data-icone="interditado"></span>Rua fechada</button>
+    <button type="button" data-aviso="lotado"><span data-icone="lotado"></span>Ônibus lotado</button>
+  </div>
+</section>
+
+<div id="mira" hidden>
+  <span data-icone="lugar"></span>
+  <div class="flutua">
+    <p>Arraste o mapa até o lugar do problema.</p>
+    <button type="button" id="mira-cancelar" class="secundario">Cancelar</button>
+    <button type="button" id="mira-confirmar" class="primario">Avisar aqui</button>
+  </div>
+</div>
+
+<p id="dica" role="status" hidden></p>
+
+<main id="painel">
+  <button type="button" id="puxador" aria-label="Aumentar ou diminuir o painel"><span></span></button>
+  <div id="rolagem">
+
+    <section class="tela" data-para="inicio">
+      <header class="marca-app">
+        <img src="icone.svg" alt="" width="44" height="44">
+        <div><h1>Mov Test</h1><p>Ônibus de São Paulo ao vivo</p></div>
+      </header>
+      <form id="busca" autocomplete="off">
+        <div class="campos">
+          <div class="campo">
+            <i class="bolinha origem" aria-hidden="true"></i>
+            <input id="de" placeholder="De onde você sai?" aria-label="De onde você sai" enterkeyhint="next">
+            <button type="button" id="gps" data-icone="gps" title="Usar onde estou" aria-label="Usar onde estou"></button>
+            <ul class="sugestoes" id="sug-de"></ul>
+          </div>
+          <div class="campo">
+            <i class="bolinha destino" aria-hidden="true"></i>
+            <input id="para" placeholder="Para onde você vai?" aria-label="Para onde você vai" enterkeyhint="search">
+            <button type="button" id="inverter" data-icone="inverter" title="Trocar ida e volta" aria-label="Trocar origem e destino"></button>
+            <ul class="sugestoes" id="sug-para"></ul>
+          </div>
+        </div>
+        <div id="quando-linha">
+          <span data-icone="relogio"></span>
+          <select id="quando-modo" aria-label="Quando você sai"><option value="agora">Sair agora</option><option value="depois">Agendar</option></select>
+          <input type="datetime-local" id="quando" hidden aria-label="Dia e hora de saída">
+        </div>
+        <label id="usar-trilhos"><input type="checkbox" id="trilhos"> <span data-icone="metro"></span> Pode incluir metrô e trem</label>
+        <button type="submit" id="ver" class="primario"><span data-icone="busca"></span>Buscar rotas</button>
+      </form>
+      <p id="status-inicio" class="status" role="status"></p>
+      <div id="atalhos"></div>
+      <div class="faixas-inicio">
+        <button type="button" id="ver-perto-linhas" class="faixa"><span data-icone="onibus"></span><b>Ônibus perto</b></button>
+        <button type="button" id="buscar-linha" class="faixa"><span data-icone="busca"></span><b>Buscar linha</b></button>
+      </div>
+      <div id="salvas"></div>
+      <div id="recentes"></div>
+      <details id="caixa-token" hidden>
+        <summary>Chaves do rastreamento (só no seu computador)</summary>
+        <p class="rotulo">APILIB da Prefeitura (<a href="https://apilib.prefeitura.sp.gov.br/store" target="_blank" rel="noopener">criar chaves</a>)</p>
+        <form id="form-apilib" autocomplete="off">
+          <input id="apilib-key" type="password" placeholder="Consumer Key" aria-label="Consumer Key" spellcheck="false">
+          <input id="apilib-secret" type="password" placeholder="Consumer Secret" aria-label="Consumer Secret" spellcheck="false">
+          <button type="submit">Testar e usar</button>
+        </form>
+        <p class="rotulo">ou o token antigo da SPTrans</p>
+        <form id="form-token" autocomplete="off">
+          <input id="token" type="password" placeholder="Cole o token aqui" aria-label="Token da SPTrans" spellcheck="false">
+          <button type="submit">Testar e usar</button>
+        </form>
+        <p id="resposta-token" role="status"></p>
+      </details>
+      <footer>
+        <p>Os horários são previsões.</p>
+        <details>
+          <summary>Sobre o app</summary>
+          <p>Linhas e ônibus ao vivo: SPTrans e ARTESP/EMTU (CC BY). Mapa: © colaboradores do OpenStreetMap, OpenFreeMap. Endereços: Photon e IBGE. Caminhada: FOSSGIS. Trânsito: © TomTom. Ícones: Phosphor.</p>
+        </details>
+      </footer>
+    </section>
+
+    <section class="tela" data-para="rotas">
+      <header class="barra">
+        <button type="button" class="voltar" data-icone="voltar" aria-label="Voltar"></button>
+        <button type="button" id="resumo-viagem" title="Mudar origem ou destino"></button>
+      </header>
+      <div id="ordem" role="group" aria-label="Ordenar as rotas">
+        <button type="button" data-ordem="melhor" aria-pressed="true">Recomendadas</button>
+        <button type="button" data-ordem="destino" aria-pressed="false">Chega antes</button>
+        <button type="button" data-ordem="ponto" aria-pressed="false">Passa primeiro</button>
+        <button type="button" data-ordem="pe" aria-pressed="false">Menos a pé</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+      <button type="button" id="sugerir-trilhos" hidden></button>
+      <div id="lista"></div>
+    </section>
+
+    <section class="tela" data-para="detalhe">
+      <header class="barra">
+        <button type="button" class="voltar" data-icone="voltar" aria-label="Voltar para as rotas"></button>
+        <div id="detalhe-topo"></div>
+        <button type="button" id="iniciar" class="primario"><span data-icone="iniciar"></span>Iniciar</button>
+      </header>
+      <div id="acoes-rota">
+        <button type="button" id="vigiar" class="acao" aria-pressed="false"><span data-icone="sino"></span><b>Me avise</b></button>
+        <button type="button" id="salvar" class="acao" aria-pressed="false"><span data-icone="salvar"></span><b>Salvar</b></button>
+        <button type="button" id="enviar-rota" class="acao"><span data-icone="compartilhar"></span><b>Compartilhar</b></button>
+      </div>
+      <p id="status-detalhe" class="status" role="status"></p>
+      <div id="detalhe"></div>
+    </section>
+
+    <section class="tela" data-para="linha">
+      <header class="barra">
+        <button type="button" class="voltar" data-icone="voltar" aria-label="Voltar"></button>
+        <div id="linha-topo"></div>
+      </header>
+      <p id="status-linha" class="status" role="status"></p>
+      <div id="linha"></div>
+    </section>
+
+    <section class="tela" data-para="ponto">
+      <header class="barra">
+        <button type="button" class="voltar" data-icone="voltar" aria-label="Voltar"></button>
+        <div id="ponto-topo"></div>
+      </header>
+      <div id="acoes-ponto"></div>
+      <p id="status-ponto" class="status" role="status"></p>
+      <div id="ponto"></div>
+    </section>
+
+    <section class="tela" data-para="linhas">
+      <header class="barra">
+        <button type="button" class="voltar" data-icone="voltar" aria-label="Voltar"></button>
+        <div><b id="titulo-linhas">Ônibus perto</b><small id="perto-de"></small></div>
+      </header>
+      <label class="campo-linha"><span data-icone="busca"></span><input id="busca-linha" type="search" placeholder="Número ou nome da linha (ex.: 917H, Lapa)" aria-label="Buscar linha" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+      <p id="status-linhas" class="status" role="status"></p>
+      <div id="linhas-perto"></div>
+    </section>
+  </div>
+</main>
+
+<section id="navegacao" aria-live="polite" hidden>
+  <div id="nav-topo">
+    <span id="nav-icone"></span>
+    <div><strong id="nav-titulo"></strong><p id="nav-sub"></p></div>
+  </div>
+  <div id="nav-base">
+    <div><strong id="nav-chegada"></strong><span id="nav-passo"></span></div>
+    <button type="button" id="nav-sair" class="secundario">Encerrar</button>
+    <button type="button" id="nav-proximo" class="primario"></button>
+  </div>
+</section>
+
+<section id="waze" aria-label="Trânsito no Waze" hidden>
+  <header>
+    <strong>Mapa do Waze</strong>
+    <a id="waze-app" target="_blank" rel="noopener">Abrir no Waze</a>
+    <button type="button" data-fechar data-icone="fechar" aria-label="Fechar"></button>
+  </header>
+  <iframe id="waze-mapa" title="Mapa ao vivo do Waze"></iframe>
+</section>
+
+<script>
+  // aberto direto do arquivo: o app não funciona sem o servidor
+  if (location.protocol === 'file:') {
+    document.body.innerHTML = '<main style="padding:24px"><h1>Quase lá</h1><p>O app não funciona abrindo este arquivo direto. Volte para a pasta principal e dê dois cliques em <b>INICIAR.bat</b>. Ele abre o app em http://localhost:3000</p></main>';
+  }
+</script>
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

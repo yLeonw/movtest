@@ -1,0 +1,6 @@
+{
+  "buildCommand": "npm run build && (npm run enderecos || true) && (npm run locais || true)",
+  "outputDirectory": "public",
+  "regions": ["gru1"],
+  "functions": { "api/*.js": { "includeFiles": "data/**", "maxDuration": 30 } }
+}
