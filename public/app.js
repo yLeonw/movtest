@@ -350,7 +350,15 @@ async function buscar() {
   fecharSugestoes();
   await completar('de'); await completar('para');
   // quem sai de "onde estou" sai de onde está agora, não de onde estava
-  if (pontos.de?.nome === ONDE_ESTOU && minhaPosicao) { pontos.de = meuPonto(); desenharPino('de'); }
+  if (pontos.de?.nome === ONDE_ESTOU) {
+    // posição de antena (erro de centenas de metros) põe a saída no lugar errado: espera o GPS firmar
+    if (precisaoGps == null || precisaoGps > 80) {
+      ligarGps();
+      estado('Confirmando onde você está...');
+      for (let k = 0; k < 16 && (precisaoGps == null || precisaoGps > 80); k++) await new Promise((ok) => setTimeout(ok, 250));
+    }
+    if (minhaPosicao) { pontos.de = meuPonto(); desenharPino('de'); }
+  }
   const { de, para } = pontos;
   if (!de || !para) return estado('Preencha de onde você sai e para onde vai.', true);
   limparResultados();
@@ -769,7 +777,9 @@ async function iniciar() {
   const opcao = opcoes[escolhida];
   desligarVigia(); // a viagem acompanhada já avisa sozinha
   dica('');
-  nav = { opcao, lista: passos(opcao, viagem.para), i: 0, seguindo: true, tela: null, vibrou: null, feitos: new Set() };
+  nav = { opcao, lista: passos(opcao, viagem.para), i: 0, seguindo: true, tela: null, vibrou: null, feitos: new Set(), rastro: minhaPosicao ? [minhaPosicao] : [], volta: null };
+  // saindo de "onde estou", o pino da saída some: quem marca você é a bolinha azul, que anda junto
+  if (viagem.de.nome === ONDE_ESTOU) { pinos.de?.remove(); delete pinos.de; }
   $('navegacao').hidden = false;
   history.pushState({ tela: 'navegando' }, '');
   tela = 'navegando';
@@ -784,12 +794,34 @@ async function iniciar() {
 }
 
 function posicaoNova(p, precisao) {
+  // guarda o caminho andado (só posições boas, a cada 5 m ou mais)
+  const ultimo = nav.rastro.at(-1);
+  if ((precisao == null || precisao <= 60) && (!ultimo || longe(ultimo, p) >= 5)) {
+    nav.rastro.push(p);
+    if (nav.rastro.length > 3000) nav.rastro.splice(0, 1000);
+    mapa?.rastro(nav.rastro);
+  }
   const i = avancar(nav.lista, nav.i, nav.opcao, p, precisao);
   const mudou = i !== nav.i;
   if (mudou) { nav.i = i; navigator.vibrate?.(200); }
   desenharPasso();
   if (mudou && (document.hidden || nav.lista[i].tipo === 'chegou')) notificar('passo', $('nav-titulo').textContent, $('nav-sub').textContent);
   if (nav.seguindo) mapa?.seguir(p, Math.max(15.5, mapa.mapa.getZoom()));
+}
+
+/** O que dá para dizer agora do ônibus que a pessoa espera */
+function textoAoVivo(t, dados) {
+  const vivo = dados?.chegadas?.find((c) => c.fonte === 'sptrans' || c.fonte === 'estimativa');
+  if (vivo) {
+    const quando = vivo.minutos <= 0 ? 'chegando agora' : `chega em ${vivo.minutos} min`;
+    const depois = dados.chegadas.filter((c) => c !== vivo && (c.fonte === 'sptrans' || c.fonte === 'estimativa')).slice(0, 1).map((c) => `, o próximo em ${c.minutos} min`).join('');
+    return `🟢 Ao vivo: ${quando} (carro ${vivo.prefixo})${depois}`;
+  }
+  const rodando = dados?.veiculos?.filter((v) => v.vindo !== false).length || 0;
+  const programado = dados?.chegadas?.[0];
+  if (programado) return `Pela tabela: passa em ${programado.minutos} min${rodando ? `. ${rodando} no trajeto` : ', sem ônibus ao vivo'}`;
+  if (rodando) return `${rodando} ${rodando === 1 ? 'ônibus no trajeto' : 'ônibus no trajeto'}, ainda sem previsão. ${t.intervalo != null ? `Sai a cada ${t.intervalo} min` : ''}`.trim();
+  return `Sem ônibus ao vivo agora. ${t.intervalo != null ? `Pela tabela, a cada ${t.intervalo} min` : 'Fora do horário da tabela'}`;
 }
 
 function desenharPasso() {
@@ -804,7 +836,7 @@ function desenharPasso() {
     const dados = dadosDe(t);
     nomeIcone = iconeDoModo(t);
     titulo = `Pegue ${t.codigo} sentido ${t.destino}`;
-    sub = esperaTexto(t, dados?.chegadas?.[0] || null).principal;
+    sub = textoAoVivo(t, dados);
     acao = 'Já entrei';
     for (const a of avisosDeEspera(dados?.chegadas?.[0], 0, t.codigo, nomeParada(t.embarque), nav.feitos)) notificar('onibus', a.titulo, a.texto);
   } else if (passo.tipo === 'viajar') {
@@ -838,7 +870,10 @@ function encerrar(voltarHistorico = true) {
   if (!nav) return;
   nav.tela?.release().catch(() => {});
   app()?.manterTelaLigada(false);
+  clearTimeout(nav.volta);
   nav = null;
+  mapa?.rastro([]);
+  desenharPino('de');
   $('navegacao').hidden = true;
   if (voltarHistorico) history.back();
 }
@@ -1652,7 +1687,13 @@ criarMapa('mapa').then((m) => {
   let parou;
   area.on('moveend', () => { clearTimeout(parou); parou = setTimeout(() => { mostrarPontos(); desenharTransito(); }, 250); });
   area.on('zoomend', desenharAvisos);
-  area.on('dragstart', () => { if (nav) nav.seguindo = false; });
+  // mexeu no mapa durante a viagem: para de seguir e volta sozinho depois de 12 s parado
+  area.on('dragstart', () => { if (nav) { nav.seguindo = false; clearTimeout(nav.volta); } });
+  area.on('dragend', () => {
+    if (!nav) return;
+    clearTimeout(nav.volta);
+    nav.volta = setTimeout(() => { if (nav && minhaPosicao) { nav.seguindo = true; mapa.seguir(minhaPosicao, Math.max(15.5, mapa.mapa.getZoom())); } }, 12000);
+  });
   // toque simples só fecha janelas, abre um ponto ou volta o zoom na linha da rota
   area.on('click', (e) => {
     if (mapa.segurouAgora() || e.originalEvent?.target?.closest?.('.maplibregl-marker')) return;

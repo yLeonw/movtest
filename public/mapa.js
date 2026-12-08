@@ -43,6 +43,7 @@ export async function criarMapa(id) {
   mapa.addSource('rota', { type: 'geojson', data: vazio() });
   mapa.addSource('paradas-rota', { type: 'geojson', data: vazio() });
   mapa.addSource('pontos', { type: 'geojson', data: vazio() });
+  mapa.addSource('rastro', { type: 'geojson', data: vazio() });
   const redondo = { 'line-cap': 'round', 'line-join': 'round' };
   mapa.addLayer({ id: 'rota-borda', type: 'line', source: 'rota', filter: ['!', ['in', ['get', 'tipo'], ['literal', ['pe', 'destaque']]]], layout: redondo, paint: { 'line-color': '#fff', 'line-width': 11 } });
   mapa.addLayer({ id: 'rota-linha', type: 'line', source: 'rota', filter: ['!', ['in', ['get', 'tipo'], ['literal', ['pe', 'destaque']]]], layout: redondo, paint: { 'line-color': ['get', 'cor'], 'line-width': 6.5 } });
@@ -51,6 +52,9 @@ export async function criarMapa(id) {
   mapa.addLayer({ id: 'destaque-linha', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'destaque'], layout: redondo, paint: { 'line-color': '#eeff00', 'line-width': 6 } });
   mapa.addLayer({ id: 'rota-pe-borda', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': '#fff', 'line-width': 9, 'line-dasharray': [0, 1.7] } });
   mapa.addLayer({ id: 'rota-pe', type: 'line', source: 'rota', filter: ['==', ['get', 'tipo'], 'pe'], layout: redondo, paint: { 'line-color': '#2563eb', 'line-width': 5.5, 'line-dasharray': [0, 2.8] } });
+  // o caminho que a pessoa já andou na viagem acompanhada, em roxo por cima da rota
+  mapa.addLayer({ id: 'rastro-borda', type: 'line', source: 'rastro', layout: redondo, paint: { 'line-color': '#fff', 'line-width': 10 } });
+  mapa.addLayer({ id: 'rastro', type: 'line', source: 'rastro', layout: redondo, paint: { 'line-color': '#7c3aed', 'line-width': 6 } });
   mapa.addLayer({ id: 'paradas-rota', type: 'circle', source: 'paradas-rota', paint: { 'circle-radius': ['case', ['get', 'ponta'], 7, 3.5], 'circle-color': '#fff', 'circle-stroke-color': ['get', 'cor'], 'circle-stroke-width': ['case', ['get', 'ponta'], 4, 2] } });
   mapa.addLayer({ id: 'pontos', type: 'circle', source: 'pontos', minzoom: 14.5, paint: { 'circle-radius': 6, 'circle-color': '#ffc800', 'circle-stroke-color': '#232227', 'circle-stroke-width': 2 } });
 
@@ -118,6 +122,9 @@ export async function criarMapa(id) {
     },
     seguir(p, zoom, deslocamento = [0, 0]) { mapa.easeTo({ center: ll(p), zoom, offset: deslocamento, duration: 700 }); },
     centro() { const c = mapa.getCenter(); return { lat: c.lat, lon: c.lng }; },
+    rastro(lista) {
+      mapa.getSource('rastro')?.setData(colecao(lista.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: lista.map((p) => [p.lon, p.lat]) } }] : []));
+    },
     limites() { const b = mapa.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; },
     transito(ligado) {
       if (mapa.getLayer('transito')) mapa.removeLayer('transito');
