@@ -361,11 +361,14 @@ async function buscar() {
   try {
     const hora = quandoEscolhido();
     if (hora === false) return estado('Escolha o dia e a hora em que você vai sair.', true);
+    calcular(true); calcPasso(1);
+    const passo2 = setTimeout(() => calcPasso(2), 900);
     const r = await fetch(`/api/planejar?de=${de.lat},${de.lon}&para=${para.lat},${para.lon}${$('trilhos').checked ? '&trilhos=1' : ''}${hora ? `&quando=${hora}` : ''}`);
     const d = await r.json();
+    clearTimeout(passo2);
     if (meu !== rodada) return;
     if (!r.ok) throw new Error(d.erro);
-    if (!d.opcoes.length) { enquadrar([de, para], 16); return estado(d.aviso); }
+    if (!d.opcoes.length) { calcular(false); enquadrar([de, para], 16); return estado(d.aviso); }
     // viagem agendada: as horas na tela contam a partir do horário escolhido
     const agendada = hora ? new Date(hora).getTime() : null;
     document.body.dataset.agendado = hora ? '1' : '0';
@@ -375,13 +378,29 @@ async function buscar() {
     $('resumo-viagem').replaceChildren(el('span', null, para.nome), el('small', null, `saindo de ${de.nome}`));
     $('sugerir-trilhos').hidden = !d.ganhoComTrilhos;
     if (d.ganhoComTrilhos) $('sugerir-trilhos').replaceChildren(icone('metro'), el('span', null, `Com metrô e trem você chega cerca de ${duracao(d.ganhoComTrilhos)} antes`), el('b', null, 'Ver'));
-    estado(d.aviso || (agendada ? '' : 'Procurando os ônibus no mapa...'));
+    calcPasso(3);
+    estado(d.aviso || '');
+    // espera os ônibus ao vivo (até 7 s) antes de mostrar: assim a lista não fica trocando de ordem
+    await Promise.race([atualizar(meu), new Promise((ok) => setTimeout(ok, 7000))]);
+    if (meu !== rodada) return;
+    calcular(false);
+    viagem.ordem = ordenar(opcoes, dadosDe, modo).map((x) => x.i); viagem.ordemModo = modo;
     if (tela === 'inicio') ir('rotas'); else desenhar(true);
-    await atualizar(meu);
-    if (meu === rodada) desenhar(true);
   } catch (e) {
     if (meu === rodada) estado(e.message === 'Failed to fetch' ? 'Sem conexão. Confira a internet e tente de novo.' : e.message, true);
-  } finally { $('ver').disabled = false; }
+  } finally { $('ver').disabled = false; if (meu === rodada) calcular(false); }
+}
+
+/** Janela "Calculando a melhor rota", com as etapas marcadas conforme andam */
+function calcular(ligar) {
+  $('calculando').hidden = !ligar;
+  if (ligar) for (const li of $('calculando').querySelectorAll('li')) li.className = '';
+}
+function calcPasso(n) {
+  for (const li of $('calculando').querySelectorAll('li')) {
+    const k = Number(li.dataset.passo);
+    li.className = k < n ? 'feito' : k === n ? 'agora' : '';
+  }
 }
 $('busca').onsubmit = (e) => { e.preventDefault(); document.activeElement.blur(); buscar(); };
 $('sugerir-trilhos').onclick = () => { $('trilhos').checked = true; guardar('trilhos', true); buscar(); };
@@ -563,9 +582,11 @@ function cartao({ opcao, i, pegavel, total }, marcas) {
   c.append(
     marcas.length ? el('span', 'marcas', ...marcas.map((m) => el('span', null, m))) : '',
     el('div', 'linha1', sequencia(opcao), opcao.parada && !pegavel ? el('span', 'tempo', el('small', null, 'fora do horário')) : tempo),
-    el('div', 'linha2', blocoEspera(t, pegavel), el('span', 'onde', `em ${nomeParada(t.embarque)}`)),
-    el('span', 'extra', [opcao.trocas ? `${opcao.trocas} ${opcao.trocas > 1 ? 'trocas' : 'troca'}` : 'Direto', `${opcao.pe} min a pé`,
-      `${opcao.trechos.reduce((n, x) => n + x.minutosViagem, 0)} min no ônibus`].join(', ')),
+    el('div', 'linha2', blocoEspera(t, pegavel), el('span', 'onde', icone('ponto'), curtoParada(t.embarque))),
+    el('div', 'resumo-cartao',
+      el('span', null, icone('pe'), `${opcao.pe} min a pé`),
+      el('span', null, icone('onibus'), `${opcao.trechos.reduce((n, x) => n + x.minutosViagem, 0)} min no ônibus`),
+      el('span', null, icone('troca'), opcao.trocas ? `${opcao.trocas} ${opcao.trocas > 1 ? 'trocas' : 'troca'}` : 'sem troca')),
     avisosDaRota(opcao) || '',
   );
   c.onclick = () => abrirOpcao(i);
@@ -636,7 +657,12 @@ function desenhar(mover = false) {
   // nas telas de linha o mapa é delas
   if (tela === 'linha' || tela === 'ponto') return marcarBotaoRota();
   if (!viagem || !opcoes.length || tela === 'linhas') { limparDesenho(); areaRota = []; return marcarBotaoRota(); }
-  const itens = ordenar(opcoes, dadosDe, modo);
+  let itens = ordenar(opcoes, dadosDe, modo);
+  // depois de mostrar, a ordem não muda sozinha a cada atualização (só se a pessoa trocar o critério)
+  if (viagem.ordem && viagem.ordemModo === modo) {
+    const pos = new Map(viagem.ordem.map((i, k) => [i, k]));
+    itens = [...itens].sort((a, b) => (pos.get(a.i) ?? 99) - (pos.get(b.i) ?? 99));
+  } else if (viagem.ordem) { viagem.ordem = itens.map((x) => x.i); viagem.ordemModo = modo; }
   const foco = document.activeElement?.dataset?.foco;
   const naLista = tela === 'rotas' || tela === 'inicio';
   const mostrada = naLista || escolhida == null ? itens[0].i : escolhida;
@@ -964,7 +990,7 @@ function desenharLinha() {
   enquadrar(areaRota, 16);
   marcarBotaoRota();
 
-  $('linha-topo').replaceChildren(selo(f), el('small', null, `sentido ${f.destino}`));
+  $('linha-topo').replaceChildren(selo(f), el('span', 'nome-linha', el('b', null, f.nome || f.destino), el('small', null, `sentido ${f.destino}`)));
   const dado = (rotulo, valor) => el('div', null, el('small', null, rotulo), el('b', null, valor));
   const agora = f.proximas ? (f.proximas.length ? `sai em ${f.proximas.slice(0, 2).join(' e ')} min` : 'sem saída agora')
     : f.intervalo != null ? `a cada ${f.intervalo} min` : 'fora do horário';
@@ -1135,6 +1161,8 @@ async function listarPerto() {
 }
 
 /* ---------- trajeto curto: a pé ---------- */
+/** Só a rua e o número do ponto: o resto do endereço (bairro, cidade, CEP) não cabe no cartão */
+const curtoParada = (p) => nomeParada(p).split(' - ')[0].split(', São Paulo')[0];
 function cartaoPe(minutos, antes) {
   const c = botao('cartao cartao-pe');
   c.append(
@@ -1286,7 +1314,7 @@ function tirarRealce() {
 function focarCarro(v) {
   if (!mapa || !aberta) return;
   const f = aberta.ficha;
-  const partes = [el('b', null, `${f.codigo}, carro ${v.prefixo}`)];
+  const partes = [el('b', null, `${f.codigo} ${f.nome || ''}`.trim()), el('small', null, `sentido ${f.destino}, carro ${v.prefixo}`)];
   if (v.noInicio) partes.push(el('p', null, 'No ponto inicial, esperando sair'));
   else if (v.proxima) partes.push(el('p', null, `Próxima parada: ${v.proxima.nome}`));
   else partes.push(el('p', null, 'Fora do trajeto agora'));

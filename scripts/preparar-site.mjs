@@ -15,7 +15,7 @@ const ICONES = {
   paradas: ['list-bullets', 'bold'], camadas: ['stack', 'bold'], transito: ['traffic-signal', 'fill'], avisar: ['megaphone', 'fill'],
   acidente: ['car-profile', 'fill'], buraco: ['warning-circle', 'fill'], alagamento: ['waves', 'bold'], obra: ['traffic-cone', 'fill'],
   lotado: ['users-three', 'fill'], engarrafado: ['traffic-signal', 'fill'], interditado: ['prohibit', 'bold'], aviso: ['warning', 'fill'],
-  certo: ['check-circle', 'fill'], rota: ['path', 'bold'], salvar: ['bookmark-simple', 'fill'], rua: ['image', 'fill'], sino: ['bell-ringing', 'fill'], compartilhar: ['share-network', 'fill'],
+  certo: ['check-circle', 'fill'], rota: ['path', 'bold'], troca: ['arrows-left-right', 'bold'], relogio2: ['clock', 'bold'], salvar: ['bookmark-simple', 'fill'], rua: ['image', 'fill'], sino: ['bell-ringing', 'fill'], compartilhar: ['share-network', 'fill'],
   casa: ['house', 'fill'], trabalho: ['briefcase', 'fill'], farmacia: ['first-aid-kit', 'duotone'], mercado: ['shopping-cart', 'duotone'], saude: ['hospital', 'duotone'],
   padaria: ['bread', 'duotone'], banco: ['bank', 'duotone'], perto: ['storefront', 'bold'], acessivel: ['wheelchair', 'bold'], mais: ['plus', 'bold'], menos: ['minus', 'bold'],
 };
