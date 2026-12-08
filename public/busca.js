@@ -32,9 +32,20 @@ export async function procurar(texto, perto = { lat: -23.55, lon: -46.63 }, sina
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(consulta)}&limit=10&lang=default`
     + `&lat=${perto.lat.toFixed(3)}&lon=${perto.lon.toFixed(3)}&bbox=-47.25,-23.88,-45.65,-23.1`;
   if (memoria.has(url)) return memoria.get(url);
-  const r = await fetch(url, { signal: sinal });
-  if (!r.ok) throw new Error(`busca respondeu HTTP ${r.status}`);
-  const lista = formatar((await r.json()).features, consulta);
+  let lista = [];
+  try {
+    // o servidor público do mapa aberto às vezes cai ou fica lento: 4 s e parte para a reserva
+    const tempo = AbortSignal.timeout(4000);
+    const r = await fetch(url, { signal: sinal && AbortSignal.any ? AbortSignal.any([sinal, tempo]) : sinal || tempo });
+    if (!r.ok) throw new Error(`busca respondeu HTTP ${r.status}`);
+    lista = formatar((await r.json()).features, consulta);
+  } catch (e) {
+    if (sinal?.aborted) throw e;
+  }
+  if (!lista.length) {
+    const r = await fetch(`/api/enderecos?fora=1&q=${encodeURIComponent(consulta)}&perto=${perto.lat.toFixed(3)},${perto.lon.toFixed(3)}`, { signal: sinal });
+    if (r.ok) lista = await r.json();
+  }
   if (memoria.size > 100) memoria.clear();
   memoria.set(url, lista);
   return lista;

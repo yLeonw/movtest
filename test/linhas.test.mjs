@@ -147,3 +147,13 @@ test('previsão muito diferente da posição no mapa: vale a conta pelo GPS', as
   );
   assert.deepEqual(lista.map((x) => [x.prefixo, x.minutos, x.fonte]), [['A', 7, 'estimativa'], ['B', 12, 'sptrans'], ['C', 25, 'estimativa']]);
 });
+
+test('reserva da busca de endereços pela TomTom', async () => {
+  const { converterTomtom } = await import('../lib/busca-tomtom.js');
+  const lista = converterTomtom({ results: [
+    { type: 'Point Address', position: { lat: -23.56, lon: -46.65 }, address: { streetName: 'Rua Augusta', streetNumber: '1500', municipalitySubdivision: 'Consolação', municipality: 'São Paulo' } },
+    { type: 'POI', position: { lat: -23.561, lon: -46.656 }, poi: { name: 'MASP' }, address: { streetName: 'Avenida Paulista', streetNumber: '1578', municipality: 'São Paulo' } },
+    { type: 'Street', position: {}, address: { streetName: 'Sem posição' } },
+  ] });
+  assert.deepEqual(lista.map((x) => [x.nome, x.resto]), [['Rua Augusta, 1500', 'Consolação · São Paulo'], ['MASP', 'Avenida Paulista, 1578 · São Paulo']]);
+});

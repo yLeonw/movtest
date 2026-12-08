@@ -158,7 +158,7 @@ async function responder(url, method) {
   const nome = url.split('?')[0];
   const handler = ROTAS[nome];
   if (!handler) return json(404, {});
-  if (SEM_ESPERA.has(nome) && !temRede) return json(200, []);
+  if (SEM_ESPERA.has(nome) && !temRede && !url.includes('fora=1')) return json(200, []);
   if (ESPERA_REDE.has(nome)) {
     try { await prontidao(); } catch (e) {
       return json(503, { erro: `Não consegui baixar as linhas. Confira a internet e tente de novo. (${e.codigo || e.message})` });
