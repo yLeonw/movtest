@@ -1691,3 +1691,30 @@ criarMapa('mapa').then((m) => {
   console.error(e);
   $('mapa').textContent = 'Este aparelho não conseguiu abrir o mapa. A busca de rotas continua funcionando.';
 });
+
+/* ---------- diagnóstico: o que está funcionando no aparelho ---------- */
+$('testar').onclick = async () => {
+  const saida = $('teste-saida');
+  saida.hidden = false;
+  const linhas = [];
+  const mostrar = () => { saida.textContent = linhas.join('\n'); };
+  const p = window.movtestPreparo;
+  linhas.push(`Versão: ${navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] || 'navegador'}`);
+  linhas.push(`Linhas: ${!p ? 'site (servidor)' : p.erro ? `ERRO ${p.erro}` : p.completa ? 'prontas' : p.pronta ? 'prontas (completando)' : p.texto || 'baixando'}`);
+  mostrar();
+  const testar = async (nome, url, ler) => {
+    const t = Date.now();
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const d = await r.json().catch(() => null);
+      linhas.push(`${nome}: ${r.ok ? 'ok' : `HTTP ${r.status}`} ${ler(d)} (${Date.now() - t} ms)`);
+    } catch (e) { linhas.push(`${nome}: FALHOU ${e.name} ${e.message}`); }
+    mostrar();
+  };
+  await testar('Endereços dos pontos', '/api/enderecos?q=rua%20augusta', (d) => `${d?.length ?? '?'} achados`);
+  await testar('Mapa aberto (Photon)', 'https://photon.komoot.io/api/?q=rua%20augusta%20sao%20paulo&limit=3', (d) => `${d?.features?.length ?? '?'} achados`);
+  await testar('Reserva (TomTom)', '/api/enderecos?fora=1&q=rua%20augusta', (d) => `${d?.length ?? '?'} achados`);
+  await testar('Trânsito', '/api/transito', (d) => (d?.disponivel ? `${d.itens?.length ?? 0} incidentes` : 'sem chave'));
+  linhas.push('Tire um print desta tela e mande para quem cuida do app.');
+  mostrar();
+};

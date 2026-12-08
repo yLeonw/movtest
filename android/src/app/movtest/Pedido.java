@@ -28,7 +28,7 @@ class Pedido {
     String esquema = "https";
     final Set<String> hosts = new HashSet<String>(Arrays.asList(
         gateway, olhovivo, tomtom, "rest-emtu.noxxonsat.com.br", "www.sptrans.com.br",
-        "dadosabertos.artesp.sp.gov.br", "routing.openstreetmap.de"));
+        "dadosabertos.artesp.sp.gov.br", "routing.openstreetmap.de", "photon.komoot.io"));
 
     private final Map<String, String> chaves = new HashMap<String, String>();
 

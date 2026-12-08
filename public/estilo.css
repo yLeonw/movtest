@@ -435,3 +435,5 @@ body[data-agendado="1"] #iniciar, body[data-agendado="1"] #vigiar { display: non
 .nome-linha b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nome-linha small { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .balao-carro small { display: block; }
+#teste-saida { white-space: pre-wrap; font-size: 11px; background: var(--nevoa); padding: 10px; border-radius: 10px; margin: 8px 0; }
+footer #testar { width: 100%; margin: 8px 0 0; }

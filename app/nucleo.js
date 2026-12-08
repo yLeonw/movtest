@@ -35,10 +35,19 @@ motor.onmessage = async ({ data }) => {
     window.dispatchEvent(new CustomEvent('preparo', { detail: data }));
   }
 };
-motor.onerror = (e) => console.error('motor:', e.message);
+// se o motor quebrar, o app avisa em vez de ficar sem nada
+motor.onerror = (e) => {
+  console.error('motor:', e.message);
+  window.movtestPreparo = { tipo: 'preparo', erro: `motor: ${e.message || 'falhou ao iniciar'}` };
+  window.dispatchEvent(new CustomEvent('preparo', { detail: window.movtestPreparo }));
+};
 
 window.fetch = (alvo, opcoes) => {
   const url = new URL(typeof alvo === 'string' ? alvo : alvo.url || alvo.href, location.href);
+  // a busca de endereços do mapa aberto vai pelo Android, como o resto da internet do app
+  if (url.host === 'photon.komoot.io') {
+    return pedir(original, url.href, { method: 'GET' }).then((r) => new Response(r.corpo, { status: r.status, headers: { 'content-type': 'application/json' } }));
+  }
   if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return original(alvo, opcoes);
   return new Promise((ok, falha) => {
     const id = ++numero;
