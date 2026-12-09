@@ -1355,6 +1355,7 @@ function focarCarro(v) {
   else partes.push(el('p', null, 'Fora do trajeto agora'));
   if (v.paraSeuPonto != null && !v.noInicio) partes.push(el('p', null, `Chega no seu ponto em ${v.paraSeuPonto} min`));
   if (v.acessivel) partes.push(el('small', null, 'Com acesso para cadeira de rodas'));
+  if (v.idade != null) partes.push(el('small', null, v.adiantado ? `Posição estimada: o GPS dele é de ${v.idade} s atrás` : `GPS de ${v.idade} s atrás`));
   mapa.balao(v, el('div', 'balao-carro', ...partes));
   realcarCarro(v);
   aberta.proxima?.remove();

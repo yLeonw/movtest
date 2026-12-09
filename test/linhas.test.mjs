@@ -157,3 +157,20 @@ test('reserva da busca de endereços pela TomTom', async () => {
   ] });
   assert.deepEqual(lista.map((x) => [x.nome, x.resto]), [['Rua Augusta, 1500', 'Consolação · São Paulo'], ['MASP', 'Avenida Paulista, 1578 · São Paulo']]);
 });
+
+test('GPS atrasado: o ônibus anda no trajeto pelo tempo que passou; hora da EMTU sem fuso é de São Paulo', async () => {
+  const { adiantar } = await import('../lib/aovivo.js');
+  const { horaSP } = await import('../lib/emtu.js');
+  const agora = Date.parse('2026-12-08T12:00:00Z');
+  const ha = (s) => new Date(agora - s * 1000).toISOString();
+  const [andou, novo, parado] = adiantar(rede, rede.padroes[0], [
+    { prefixo: 'a', lat: -23.55, lon: -46.6440, atualizado: ha(60) },
+    { prefixo: 'b', lat: -23.55, lon: -46.6440, atualizado: ha(5) },
+    { prefixo: 'c', lat: -23.55, lon: -46.65, atualizado: ha(60) },
+  ], agora);
+  assert.ok(andou.lon > -46.6440 && andou.adiantado); // seguiu para o lado do destino
+  assert.equal(novo.lon, -46.6440);
+  assert.equal(parado.lon, -46.65); // no ponto inicial, esperando sair
+  assert.equal(horaSP('2026-12-08 21:40:00'), '2026-12-09T00:40:00.000Z');
+  assert.equal(horaSP('2026-12-08T21:40:00Z'), '2026-12-08T21:40:00.000Z');
+});
