@@ -11,6 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preload" href="vendor/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://photon.komoot.io" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -54,7 +58,6 @@
     <button type="button" data-aviso="alagamento"><span data-icone="alagamento"></span>Alagamento</button>
     <button type="button" data-aviso="obra"><span data-icone="obra"></span>Obra</button>
     <button type="button" data-aviso="interditado"><span data-icone="interditado"></span>Rua fechada</button>
-    <button type="button" data-aviso="lotado"><span data-icone="lotado"></span>Ônibus lotado</button>
   </div>
 </section>
 
@@ -67,6 +70,14 @@
   </div>
 </div>
 
+<div id="escolher-lugar" class="janela-lugar" role="dialog" aria-modal="true" aria-labelledby="lugar-titulo" hidden>
+  <div class="caixa-lugar">
+    <header><b id="lugar-titulo">Endereço</b><button type="button" id="lugar-fechar" data-icone="fechar" aria-label="Fechar"></button></header>
+    <input id="lugar-texto" type="search" placeholder="Rua e número (ex.: Rua Augusta, 1500)" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <button type="button" id="lugar-aqui" class="faixa"><span data-icone="gps"></span><b>Usar onde estou agora</b></button>
+    <ul id="lugar-sugestoes" class="sugestoes"></ul>
+  </div>
+</div>
 <div id="calculando" hidden role="status" aria-live="polite">
   <div class="caixa-calc">
     <div class="roda" aria-hidden="true"></div>
@@ -213,6 +224,7 @@
     <span id="nav-icone"></span>
     <div><strong id="nav-titulo"></strong><p id="nav-sub"></p></div>
   </div>
+  <div id="nav-lotacao" hidden><span>Como está o ônibus?</span><button type="button" data-nivel="lotado">Lotado</button><button type="button" data-nivel="livre">Tem lugar</button></div>
   <div id="nav-base">
     <div><strong id="nav-chegada"></strong><span id="nav-passo"></span></div>
     <button type="button" id="nav-sair" class="secundario">Encerrar</button>
@@ -235,7 +247,7 @@
     document.body.innerHTML = '<main style="padding:24px"><h1>Quase lá</h1><p>O app não funciona abrindo este arquivo direto. Volte para a pasta principal e dê dois cliques em <b>INICIAR.bat</b>. Ele abre o app em http://localhost:3000</p></main>';
   }
 </script>
-<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/maplibre-gl.js" defer></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

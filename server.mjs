@@ -17,6 +17,7 @@ import transito from './api/transito.js';
 import alertas from './api/alertas.js';
 import linha from './api/linha.js';
 import saude from './api/saude.js';
+import lotacao from './api/lotacao.js';
 
 const token = lerToken();
 if (token) process.env.SPTRANS_TOKEN = token;
@@ -47,6 +48,7 @@ createServer(async (req, res) => {
   if (caminho === '/api/alertas') return alertas(req, res);
   if (caminho === '/api/linha') return linha(req, res);
   if (caminho === '/api/saude') return saude(req, res);
+  if (caminho === '/api/lotacao') return lotacao(req, res);
   if (caminho === '/api/token') return tokenLocal(req, res);
   const arquivo = normalize(join(publico, caminho === '/' ? 'index.html' : caminho));
   if (!arquivo.startsWith(publico + sep)) { res.statusCode = 403; return res.end(); }

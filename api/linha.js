@@ -1,3 +1,4 @@
+import { lotacaoDe } from '../lib/lotacao.js';
 import { rede } from '../lib/rede.js';
 import { achar, ficha, carrosAgora, linhasPerto, procurarLinhas, paradaPorId, fichaPonto, pontoAgora } from '../lib/linhas.js';
 import { temToken } from '../lib/olhovivo.js';
@@ -41,7 +42,9 @@ export default async function handler(req, res) {
     if (emtu ? !emtuLigada() : !temToken()) return responder({ veiculos: [], desligado: true });
     const parada = /^[\w.-]{1,32}$/.test(q.get('parada') || '') ? q.get('parada') : null;
     try {
-      return responder({ veiculos: await carrosAgora(rede(), pi, parada) });
+      const p = rede().padroes[pi];
+      const [veiculos, lotacao] = await Promise.all([carrosAgora(rede(), pi, parada), lotacaoDe(p.r, p.d)]);
+      return responder({ veiculos, lotacao });
     } catch (e) {
       console.warn(e.message);
       return responder({ veiculos: [], erro: e.message });

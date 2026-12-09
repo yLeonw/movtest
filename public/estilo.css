@@ -442,3 +442,32 @@ footer #testar { width: 100%; margin: 8px 0 0; }
 html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
 button, a, input, select, label { touch-action: manipulation; }
 #mapa, #mapa * { touch-action: none; }
+
+/* lotação */
+.lotacao { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borda); font-size: 12px; }
+.estado-lotacao { display: inline-flex; align-items: center; gap: 5px; flex: 1 1 100%; color: var(--suave); }
+.estado-lotacao .ic { width: 15px; height: 15px; }
+.estado-lotacao.lotado { color: var(--vermelho); font-weight: 600; }
+.estado-lotacao.livre { color: var(--verde); font-weight: 600; }
+.lotacao .perguntar { color: var(--suave); }
+.lotacao .nivel { min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--branco); border: 1.5px solid var(--grafite); font-size: 12px; font-weight: 600; }
+.lotacao-linha { padding: 0 14px; }
+#nav-lotacao { display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; font-size: 12.5px; }
+#nav-lotacao[hidden] { display: none; }
+#nav-lotacao span { flex: 1; color: var(--suave); }
+#nav-lotacao button { min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--nevoa); font-weight: 600; font-size: 12.5px; }
+
+/* janela de Casa/Trabalho */
+.janela-lugar { position: fixed; inset: 0; z-index: 70; display: grid; align-items: start; justify-items: center; padding: 60px 14px 14px; background: #23222766; }
+.janela-lugar[hidden] { display: none; }
+.caixa-lugar { display: grid; gap: 10px; width: min(460px, 100%); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; border-radius: 22px; background: var(--branco); box-shadow: 0 12px 40px #0005; }
+.caixa-lugar header { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.caixa-lugar header button { width: 40px; height: 40px; border-radius: 50%; background: var(--nevoa); }
+#lugar-texto { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--grafite); border-radius: 14px; font: inherit; font-size: 16px; }
+.caixa-lugar .faixa { width: 100%; margin: 0; }
+#lugar-sugestoes { position: static; list-style: none; margin: 0; padding: 0; box-shadow: none; }
+#lugar-sugestoes button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 6px; text-align: left; border-bottom: 1px solid var(--borda); }
+#lugar-sugestoes span { display: grid; font-size: 14px; }
+#lugar-sugestoes small { color: var(--suave); font-size: 12px; }
+#lugar-sugestoes .aviso { padding: 10px 6px; color: var(--suave); font-size: 13px; }
+.favorito .trocar { position: absolute; right: 38px; top: 8px; padding: 2px 8px; border-radius: 999px; background: var(--nevoa); font-size: 11px; font-weight: 600; }

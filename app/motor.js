@@ -135,7 +135,7 @@ const prontidao = () => garantir().then(() => { temRede = true; });
 const fixo = (corpo) => (req, res) => res.end(JSON.stringify(corpo));
 const ROTAS = {
   '/api/planejar': planejar, '/api/aovivo': aovivo, '/api/paradas': paradas, '/api/enderecos': enderecos,
-  '/api/caminho': caminho, '/api/transito': transito, '/api/linha': linha,
+  '/api/caminho': caminho, '/api/transito': transito, '/api/linha': linha, '/api/lotacao': fixo({ lotacao: null }),
   // precisam de servidor: avisos entre pessoas e a lista de locais
   '/api/alertas': fixo({ disponivel: false, itens: [] }), '/api/locais': fixo({ disponivel: false }),
 };

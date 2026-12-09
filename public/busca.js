@@ -32,20 +32,21 @@ export async function procurar(texto, perto = { lat: -23.55, lon: -46.63 }, sina
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(consulta)}&limit=10&lang=default`
     + `&lat=${perto.lat.toFixed(3)}&lon=${perto.lon.toFixed(3)}&bbox=-47.25,-23.88,-45.65,-23.1`;
   if (memoria.has(url)) return memoria.get(url);
-  let lista = [];
-  try {
-    // o servidor público do mapa aberto às vezes cai ou fica lento: 4 s e parte para a reserva
-    const tempo = AbortSignal.timeout(4000);
-    const r = await fetch(url, { signal: sinal && AbortSignal.any ? AbortSignal.any([sinal, tempo]) : sinal || tempo });
-    if (!r.ok) throw new Error(`busca respondeu HTTP ${r.status}`);
-    lista = formatar((await r.json()).features, consulta);
-  } catch (e) {
-    if (sinal?.aborted) throw e;
+  const comSinal = (ms) => { const t = AbortSignal.timeout(ms); return sinal && AbortSignal.any ? AbortSignal.any([sinal, t]) : sinal || t; };
+  const doMapa = fetch(url, { signal: comSinal(3000) })
+    .then(async (r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return formatar((await r.json()).features, consulta); })
+    .catch(() => []);
+  // a reserva só entra se o mapa aberto não responder em 1,2 s (ou vier vazio): não gasta cota à toa
+  const reserva = () => fetch(`/api/enderecos?fora=1&q=${encodeURIComponent(consulta)}&perto=${perto.lat.toFixed(3)},${perto.lon.toFixed(3)}`, { signal: comSinal(6000) })
+    .then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const rapido = await Promise.race([doMapa, new Promise((ok) => setTimeout(() => ok(null), 1200))]);
+  let lista;
+  if (rapido && rapido.length) lista = rapido;
+  else {
+    const [mapa, outra] = await Promise.all([rapido ? Promise.resolve(rapido) : doMapa, reserva()]);
+    lista = mapa.length ? mapa : outra;
   }
-  if (!lista.length) {
-    const r = await fetch(`/api/enderecos?fora=1&q=${encodeURIComponent(consulta)}&perto=${perto.lat.toFixed(3)},${perto.lon.toFixed(3)}`, { signal: sinal });
-    if (r.ok) lista = await r.json();
-  }
+  if (sinal?.aborted) throw new DOMException('cancelado', 'AbortError');
   if (memoria.size > 100) memoria.clear();
   memoria.set(url, lista);
   return lista;

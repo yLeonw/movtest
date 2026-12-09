@@ -214,7 +214,7 @@ for (const qual of ['de', 'para']) {
       try { doMapa = (await procurar(texto, minhaPosicao || undefined, signal)).slice(0, 5); } catch { falhou = true; }
       esperandoMapa = false;
       listar();
-    }, 350);
+    }, 250);
   }
   campo.addEventListener('input', sugerir);
   campo.addEventListener('focus', () => {
@@ -457,7 +457,7 @@ function dadosDe(t) {
   const passou = viagem?.agendada ? 0 : (Date.now() - planejadoEm) / 60000;
   const chegadas = t.programados.map((m) => ({ minutos: Math.round(m - passou), horario: relogio(base + m * 60000), fonte: 'programado' }))
     .filter((c) => c.minutos >= 0);
-  return { veiculos: vivo?.veiculos || [], chegadas };
+  return { veiculos: vivo?.veiculos || [], chegadas, lotacao: vivo?.lotacao };
 }
 
 async function atualizar(meu) {
@@ -579,6 +579,8 @@ function avisosDaRota(opcao) {
   const todos = opcao.trechos.flatMap((t) => t.alertas || []);
   const out = el('div', 'etiquetas');
   if (opcao.atraso > 0) out.append(el('span', 'etiqueta ruim', icone('transito'), `Trânsito: +${opcao.atraso} min`));
+  const cheio = opcao.trechos.find((t) => vivos.get(chave(t))?.lotacao?.nivel === 'lotado');
+  if (cheio) out.append(el('span', 'etiqueta ruim', icone('lotado'), `${cheio.codigo} lotado agora`));
   for (const tipo of new Set(todos.map((a) => a.tipo))) {
     if (tipo !== 'engarrafado' || !opcao.atraso) out.append(el('span', 'etiqueta', icone(tipo), AVISOS[tipo] || AVISOS.aviso));
   }
@@ -636,6 +638,7 @@ function detalhe(opcao, info) {
     if (!n && pegavel && pegavel.minutos <= opcao.peInicio + 1) bloco.append(el('p', 'urgente', 'Saia agora para pegar este ônibus'));
     if (!n && info.perdidos) bloco.append(el('p', 'urgente', info.perdidos === 1 ? '1 ônibus passa antes de dar tempo de chegar no ponto' : `${info.perdidos} ônibus passam antes de dar tempo de chegar no ponto`));
     if (t.atraso > 0) bloco.append(el('p', 'urgente', `Trânsito neste trecho: pode atrasar ${t.atraso} min`));
+    if (t.modo === 'onibus') bloco.append(blocoLotacao(t.linha, t.sentido, dados?.lotacao));
     for (const a of t.alertas || []) {
       const b = botao('alerta-rota', icone(a.tipo), `${AVISOS[a.tipo] || AVISOS.aviso} no caminho`, el('small', null, a.fonte === 'pessoas' ? 'avisado por usuários' : 'informado agora'));
       b.onclick = () => { if (celular.matches) porFolha('baixa'); enquadrar([a], 16.5); };
@@ -868,6 +871,10 @@ function desenharPasso() {
     sub = viagem.para.nome;
     acao = 'Concluir';
   }
+  // esperando ou dentro do ônibus: dá para avisar se está lotado
+  const comOnibus = (passo.tipo === 'esperar' || passo.tipo === 'viajar') && t.modo === 'onibus';
+  $('nav-lotacao').hidden = !comOnibus;
+  if (comOnibus) { $('nav-lotacao').dataset.linha = t.linha; $('nav-lotacao').dataset.sentido = t.sentido; }
   $('nav-icone').replaceChildren(icone(nomeIcone));
   $('nav-titulo').textContent = titulo;
   $('nav-sub').textContent = sub;
@@ -889,6 +896,9 @@ function encerrar(voltarHistorico = true) {
   if (voltarHistorico) history.back();
 }
 $('iniciar').onclick = iniciar;
+for (const b of document.querySelectorAll('#nav-lotacao [data-nivel]')) {
+  b.onclick = () => avisarLotacao($('nav-lotacao').dataset.linha, Number($('nav-lotacao').dataset.sentido), b.dataset.nivel);
+}
 $('nav-sair').onclick = () => encerrar();
 $('nav-proximo').onclick = () => {
   if (nav.i >= nav.lista.length - 1) return encerrar();
@@ -1051,7 +1061,7 @@ function desenharLinha() {
     };
     partes.push(b);
   }
-  partes.push(el('h2', null, 'Ônibus agora'), el('div', 'carros'));
+  partes.push(el('div', 'lotacao-linha'), el('h2', null, 'Ônibus agora'), el('div', 'carros'));
 
   partes.push(el('h2', null, 'Horários de saída'));
   const h = f.horarios;
@@ -1110,6 +1120,7 @@ function desenharCarros(d) {
       : d.veiculos.length ? `${d.veiculos.length} ônibus no mapa. Atualizado às ${new Date().toLocaleTimeString('pt-BR')}.`
         : 'Nenhum ônibus desta linha rastreado agora.';
   if (d.erro) return;
+  $('linha').querySelector('.lotacao-linha')?.replaceChildren(blocoLotacao(f.r, f.d, d.lotacao));
   const vistos = new Set();
   for (const v of d.veiculos.slice(0, 25)) {
     vistos.add(v.prefixo);
@@ -1204,6 +1215,41 @@ async function listarPerto() {
       return itemLinha(x, `${x.parada} (${x.metros} m), ${quando}`);
     }));
   } catch (e) { if (meu === pedidoLinhas) $('status-linhas').textContent = e.message || 'Não consegui procurar agora.'; }
+}
+
+/* ---------- ônibus lotado (avisado por quem está dentro) ---------- */
+function textoLotacao(l) {
+  if (!l) return null;
+  const quando = l.minutos < 1 ? 'agora há pouco' : `há ${l.minutos} min`;
+  const quantos = l.iguais > 1 ? ` por ${l.iguais} pessoas` : '';
+  return l.nivel === 'lotado' ? `Lotado, avisado ${quando}${quantos}` : `Com lugar, avisado ${quando}${quantos}`;
+}
+async function avisarLotacao(linha, sentido, nivel) {
+  try {
+    const r = await fetch('/api/lotacao', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ linha, sentido, nivel }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro);
+    dica(nivel === 'lotado' ? 'Obrigado! Quem for pegar esta linha vai ver que está lotado.' : 'Obrigado! Quem for pegar esta linha vai ver que tem lugar.');
+    return d.lotacao;
+  } catch (e) { dica(e.message || 'Não deu para avisar agora.'); return null; }
+}
+/** Mostra como está o ônibus e deixa quem está dentro avisar */
+function blocoLotacao(linha, sentido, lotacao) {
+  const caixa = el('div', 'lotacao');
+  const desenhar = (l) => {
+    const texto = textoLotacao(l);
+    caixa.replaceChildren(
+      texto ? el('span', `estado-lotacao ${l.nivel}`, icone('lotado'), texto) : el('span', 'estado-lotacao', 'Ninguém avisou se está cheio'),
+      el('span', 'perguntar', 'Está nele?'),
+      ...[['lotado', 'Lotado'], ['livre', 'Tem lugar']].map(([nivel, rotulo]) => {
+        const b = botao('nivel', rotulo);
+        b.onclick = async (e) => { e.stopPropagation(); const novo = await avisarLotacao(linha, sentido, nivel); if (novo) desenhar(novo); };
+        return b;
+      }),
+    );
+  };
+  desenhar(lotacao);
+  return caixa;
 }
 
 /* ---------- trajeto curto: a pé ---------- */
@@ -1388,23 +1434,59 @@ function mostrarFavoritos() {
   $('atalhos').replaceChildren(...FAVORITOS.map(([id, nome]) => {
     const lugar = salvos[id];
     const principal = botao('atalho', icone(id), el('span', null, nome, el('small', null, lugar ? lugar.nome : 'Salvar')));
-    principal.onclick = () => {
-      if (lugar) return irAte(lugar);
-      const escolhido = pontos.para || (pontos.de?.nome !== ONDE_ESTOU ? pontos.de : null);
-      if (!escolhido) { $('para').focus(); return dica(`Escolha o endereço no campo de destino e toque em ${nome} de novo para salvar.`, 8000); }
-      guardar('favoritos', { ...salvos, [id]: { nome: escolhido.nome, lat: escolhido.lat, lon: escolhido.lon } });
-      mostrarFavoritos();
-      dica(`${nome}: ${escolhido.nome}`);
-    };
+    principal.onclick = () => (lugar ? irAte(lugar) : escolherLugar(id, nome));
     const item = el('div', 'favorito', principal);
     if (lugar) {
       const tirar = botao('tirar', icone('fechar'));
       tirar.setAttribute('aria-label', `Apagar o endereço de ${nome}`);
       tirar.onclick = () => { const resto = { ...salvos }; delete resto[id]; guardar('favoritos', resto); mostrarFavoritos(); };
-      item.append(tirar);
+      const trocar = botao('trocar', 'Trocar');
+      trocar.setAttribute('aria-label', `Trocar o endereço de ${nome}`);
+      trocar.onclick = () => escolherLugar(id, nome);
+      item.append(trocar, tirar);
     }
     return item;
   }));
+}
+
+/** Janela para digitar o endereço de Casa ou Trabalho, com sugestões */
+function escolherLugar(id, nome) {
+  const janela = $('escolher-lugar'), campo = $('lugar-texto'), lista = $('lugar-sugestoes');
+  $('lugar-titulo').textContent = `Endereço de ${nome}`;
+  campo.value = ''; lista.replaceChildren();
+  janela.hidden = false;
+  setTimeout(() => campo.focus(), 50);
+  let espera, controle;
+  const salvar = (s) => {
+    guardar('favoritos', { ...ler('favoritos', {}), [id]: { nome: s.nome, lat: s.lat, lon: s.lon } });
+    janela.hidden = true;
+    mostrarFavoritos();
+    dica(`${nome} salvo: ${s.nome}`);
+  };
+  const mostrarLista = (itens, aviso) => lista.replaceChildren(...(itens.length ? itens.slice(0, 7).map((s) => {
+    const b = botao(null, icone(s.ponto ? 'ponto' : 'lugar'), el('span', null, s.nome, el('small', null, s.resto || '')));
+    b.onclick = () => salvar(s);
+    return el('li', null, b);
+  }) : [el('li', 'aviso', aviso)]));
+  campo.oninput = () => {
+    clearTimeout(espera); controle?.abort();
+    const texto = campo.value.trim();
+    if (texto.length < 3) return lista.replaceChildren();
+    mostrarLista([], 'Procurando...');
+    controle = new AbortController();
+    const { signal } = controle;
+    espera = setTimeout(async () => {
+      const [doApp, doMapa] = await Promise.all([
+        procurarPontos(texto, signal).catch(() => []),
+        procurar(texto, minhaPosicao || undefined, signal).catch(() => []),
+      ]);
+      if (!signal.aborted) mostrarLista([...doMapa, ...juntar(doMapa, doApp)], 'Nada encontrado. Confira o nome e o número.');
+    }, 250);
+  };
+  $('lugar-aqui').onclick = async () => {
+    try { const p = await lerPosicao(); salvar({ nome: `${nome} (onde estou agora)`, lat: p.lat, lon: p.lon }); } catch { dica(SEM_GPS); }
+  };
+  $('lugar-fechar').onclick = () => { janela.hidden = true; controle?.abort(); };
 }
 
 /* ---------- janelinhas do mapa ---------- */
