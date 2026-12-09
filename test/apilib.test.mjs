@@ -12,7 +12,7 @@ import { lerApilib } from '../lib/env.js';
 delete process.env.SPTRANS_TOKEN; delete process.env.APILIB_KEY; delete process.env.APILIB_SECRET;
 const paradas = [0, 1, 2, 3].map((i) => [String(i + 1), `P${i}`, -23.55, -46.65 + i * 0.006, '']);
 const rede = indexar({ rotas: { 'A-10': {} }, paradas, padroes: [{ r: 'A-10', d: 0, h: 'fim', dias: 127, s: [0, 1, 2, 3], t: [0, 120, 240, 360], f: [], g: null }] });
-const gw = await iniciarGateway({ linha: 'A-10', sentido: 0, lat: -23.55, lon: -46.65 });
+const gw = await iniciarGateway({ linha: 'A-10', sentido: 0, lat: -23.55, lon: -46.644 });
 process.env.APILIB_BASE = gw.url;
 const s = createServer((q, r) => tokenLocal(q, r, '/tmp/t-antigo.txt', '/tmp/t-apilib.txt'));
 await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
@@ -43,7 +43,7 @@ test('só com /Posicao: mostra o ônibus e estima a chegada, mesmo com previsão
   assert.equal(x.erro, null);
   assert.equal(x.veiculos.length, 1); // o do outro sentido fica de fora
   assert.equal(x.chegadas[0].fonte, 'estimativa');
-  assert.equal(x.chegadas[0].minutos, 4);
+  assert.equal(x.chegadas[0].minutos, 2); // o ônibus está no 2º ponto, 2 min antes do seu
 });
 test('quando o Bearer vence, pede outro', async () => {
   gw.estado.vencer = true;

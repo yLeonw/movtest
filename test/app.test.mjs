@@ -43,8 +43,9 @@ test('minutos até a chegada, inclusive virando a meia-noite', () => {
 });
 test('estimativa pelo GPS ignora quem já passou e GPS velho', () => {
   const v = (i, atraso = 0) => ({ prefixo: String(i), lat: paradas[i][2], lon: paradas[i][3], atualizado: new Date(Date.now() - atraso).toISOString() });
-  const r = estimar(mini, mini.padroes[0], 2, [v(0), v(3), v(1, 600000)]);
-  assert.deepEqual(r.map((x) => [x.prefixo, x.minutos]), [['0', 4]]);
+  const r = estimar(mini, mini.padroes[0], 2, [v(0), v(1), v(3), v(1, 600000)]);
+  // v(0) está parado no ponto inicial: sem previsão inventada
+  assert.deepEqual(r.map((x) => x.prefixo), ['1']);
 });
 test('descarta ônibus que passa antes de você chegar no ponto', () => {
   const o = { peInicio: 8, total: 30, trechos: [{ intervalo: 10 }] };

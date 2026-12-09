@@ -203,3 +203,9 @@ test('banco compartilhado: só um busca, os outros reaproveitam; sem banco passa
     assert.deepEqual([a, b, buscas], [{ n: 2 }, { n: 2 }, 2]);
   } finally { srv.close(); process.env = antes; }
 });
+
+test('ônibus parado no ponto inicial não ganha previsão inventada', async () => {
+  const { estimar } = await import('../lib/aovivo.js');
+  const lista = estimar(rede, rede.padroes[0], 3, [{ prefixo: 'terminal', lat: -23.55, lon: -46.65 }, { prefixo: 'andando', lat: -23.55, lon: -46.641 }]);
+  assert.deepEqual(lista.map((x) => x.prefixo), ['andando']);
+});

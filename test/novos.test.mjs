@@ -102,7 +102,7 @@ test('rastreamento da EMTU: pega o sentido certo pelas pontas do trajeto', async
     pedidos++;
     assert.equal(q.url, '/lineDetails?linha=287');
     // de propósito: a "volta" é que bate com o nosso trajeto
-    r.end(JSON.stringify({ linhas: [{ codigo: '287', rotas: [{ sentido: 'ida', pontos: [p(3, 0), p(0, 1)] }, { sentido: 'volta', pontos: [p(0, 0), p(3, 1)] }], veiculos: [carro('1111', 'ida', 2), carro('2222', 'volta', 0)] }] }));
+    r.end(JSON.stringify({ linhas: [{ codigo: '287', rotas: [{ sentido: 'ida', pontos: [p(3, 0), p(0, 1)] }, { sentido: 'volta', pontos: [p(0, 0), p(3, 1)] }], veiculos: [carro('1111', 'ida', 2), carro('2222', 'volta', 1)] }] }));
   });
   process.env.EMTU_AOVIVO_BASE = m.url;
   const pi = dados.padroes.findIndex((x) => x.p);
@@ -112,7 +112,7 @@ test('rastreamento da EMTU: pega o sentido certo pelas pontas do trajeto', async
   assert.equal(x.erro, null);
   assert.equal(x.chave, `E~${pi}~${parada}~287`);
   assert.deepEqual(x.veiculos.map((v) => v.prefixo), ['2222']);
-  assert.deepEqual(x.chegadas.map((c) => [c.prefixo, c.minutos, c.fonte]), [['2222', 4, 'estimativa']]);
+  assert.deepEqual(x.chegadas.map((c) => [c.prefixo, c.minutos, c.fonte]), [['2222', 2, 'estimativa']]);
   await aoVivo(dados, [item]);
   assert.equal(pedidos, 1, 'repete da memória por alguns segundos');
   m.s.close();
