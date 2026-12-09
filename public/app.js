@@ -420,6 +420,7 @@ const chave = (t) => (t.operadora === 'emtu' ? `E~${t.padrao}~${t.embarque.id}~$
 function semNomes(erro) {
   console.warn(erro);
   if (/timeout|aborted|demorou/i.test(erro)) return 'O ônibus ao vivo demorou a responder. Tentando de novo em instantes.';
+  if (/^Carregando/.test(erro)) return `${erro}.`;
   if (/failed to fetch|network|sem conexão/i.test(erro)) return 'Sem conexão. Tentando de novo em instantes.';
   if (!/APILIB|SPTrans|autenticar/i.test(erro)) return `${erro.replace(/\.$/, '')}.`;
   const codigo = /HTTP (\d+)/.exec(erro)?.[1];
@@ -499,7 +500,7 @@ async function atualizar(meu) {
   if (falhaEmtu) partes.push('Sem o GPS dos metropolitanos agora: vale o horário programado.');
   if (semToken && temSp) partes.push('Rastreamento da capital desligado: mostrando o intervalo da tabela.');
   if (!partes.length) partes.push(`Ao vivo. Atualizado às ${hora}.`);
-  estado(partes.join(' '), Boolean(falhaSp));
+  estado(partes.join(' '), Boolean(falhaSp) && !/^Carregando/.test(falhaSp));
   checarVigia();
   timer = setTimeout(() => { if (!document.hidden || nav || vigia) atualizar(meu); }, 15000);
 }

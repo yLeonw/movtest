@@ -7,7 +7,7 @@
   "functions": {
     "api/*.js": {
       "includeFiles": "data/**",
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "headers": [
