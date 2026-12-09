@@ -209,3 +209,17 @@ test('ônibus parado no ponto inicial não ganha previsão inventada', async () 
   const lista = estimar(rede, rede.padroes[0], 3, [{ prefixo: 'terminal', lat: -23.55, lon: -46.65 }, { prefixo: 'andando', lat: -23.55, lon: -46.641 }]);
   assert.deepEqual(lista.map((x) => x.prefixo), ['andando']);
 });
+
+test('frota rápida: devolve a leitura guardada e atualiza por trás; falha usa a última boa', async () => {
+  const { lembrarRapido } = await import('../lib/compartilhado.js');
+  let n = 0;
+  const lenta = () => new Promise((ok) => setTimeout(() => ok(++n), 50));
+  assert.equal(await lembrarRapido('t1', 0.05, 5, lenta), 1); // primeira vez espera
+  await new Promise((ok) => setTimeout(ok, 80));
+  const t = Date.now();
+  assert.equal(await lembrarRapido('t1', 0.05, 5, lenta), 1); // velha: responde na hora
+  assert.ok(Date.now() - t < 30);
+  await new Promise((ok) => setTimeout(ok, 80));
+  assert.equal(await lembrarRapido('t1', 0.05, 5, lenta), 2); // já atualizou por trás
+  assert.equal(await lembrarRapido('t2', 0, 0, () => Promise.reject(new Error('x'))).catch((e) => e.message), 'x');
+});

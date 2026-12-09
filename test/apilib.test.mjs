@@ -51,6 +51,8 @@ test('quando o Bearer vence, pede outro', async () => {
   await new Promise((ok) => setTimeout(ok, 14100));
   const [x] = await aoVivo(rede, [{ linha: 'A-10', sentido: 0, parada: '3' }]);
   assert.equal(x.erro, null);
+  // a frota guardada responde na hora; a busca nova (com o Bearer novo) acontece por trás
+  await new Promise((ok) => setTimeout(ok, 500));
   assert.equal(gw.estado.tokens, antes + 1);
 });
 test('lê as chaves do .env', () => {
