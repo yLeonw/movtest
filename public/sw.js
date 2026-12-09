@@ -1,5 +1,5 @@
 // Guarda só a "casca" do app (rede primeiro). Dados ao vivo e mapa nunca são guardados aqui.
-const NOME = 'movtest-v22';
+const NOME = 'movtest-v23';
 const CASCA = ['./', 'estilo.css', 'app.js', 'ui.js', 'mapa.js', 'navegacao.js', 'ordenar.js', 'busca.js', 'aparelho.js', 'icone.svg',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/icones.js', 'vendor/poppins-400.woff2', 'vendor/poppins-500.woff2', 'vendor/poppins-600.woff2', 'vendor/poppins-800.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(NOME).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting())));

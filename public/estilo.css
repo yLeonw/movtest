@@ -471,3 +471,7 @@ button, a, input, select, label { touch-action: manipulation; }
 #lugar-sugestoes small { color: var(--suave); font-size: 12px; }
 #lugar-sugestoes .aviso { padding: 10px 6px; color: var(--suave); font-size: 13px; }
 .favorito .trocar { position: absolute; right: 38px; top: 8px; padding: 2px 8px; border-radius: 999px; background: var(--nevoa); font-size: 11px; font-weight: 600; }
+
+/* ônibus que chega antes de dar tempo de andar até o ponto */
+.onibus.nao-da { background: #fff4e5; border-color: #c2410c; }
+.onibus.nao-da span { color: #c2410c; font-weight: 700; }

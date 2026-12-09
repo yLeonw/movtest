@@ -637,7 +637,7 @@ function detalhe(opcao, info) {
     const proximos = (dados?.chegadas || []).filter((x) => x !== pegavel && (n || x.minutos + 1 >= opcao.peInicio)).slice(0, 3);
     if (proximos.length) bloco.append(el('p', 'depois', `Depois: ${proximos.map((x) => `${x.minutos} min`).join(', ')}`));
     if (!n && pegavel && pegavel.minutos <= opcao.peInicio + 1) bloco.append(el('p', 'urgente', 'Saia agora para pegar este ônibus'));
-    if (!n && info.perdidos) bloco.append(el('p', 'urgente', info.perdidos === 1 ? '1 ônibus passa antes de dar tempo de chegar no ponto' : `${info.perdidos} ônibus passam antes de dar tempo de chegar no ponto`));
+    if (!n && info.perdidos) bloco.append(el('p', 'urgente', `${info.perdidos === 1 ? '1 ônibus passa' : `${info.perdidos} ônibus passam`} antes de você chegar no ponto (são ${opcao.peInicio} min a pé). Por isso o tempo acima é do próximo que dá para pegar.`));
     if (t.atraso > 0) bloco.append(el('p', 'urgente', `Trânsito neste trecho: pode atrasar ${t.atraso} min`));
     if (t.modo === 'onibus') bloco.append(blocoLotacao(t.linha, t.sentido, dados?.lotacao));
     for (const a of t.alertas || []) {
@@ -761,9 +761,11 @@ function desenharMapa(i, mover) {
     const passaram = dados.veiculos.filter((v) => v.vindo === false).slice(0, 3);
     for (const bus of [...vem, ...passaram]) {
       const eta = bus.vindo !== false && dados.chegadas.find((c) => c.prefixo === bus.prefixo);
-      const marca = el('div', `onibus${bus.prefixo === proximo ? ' proximo' : ''}${eta ? ' chegando' : ' so-posicao'}`, icone('onibus'),
-        eta && el('i', 'pisca'), eta && el('span', null, eta.minutos <= 0 ? 'agora' : `${eta.minutos} min`));
-      marca.title = `${t.codigo}, carro ${bus.prefixo}${eta ? `, chega no seu ponto em ${eta.minutos} min` : bus.vindo === false ? ', já passou do seu ponto' : ''}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
+      // no primeiro ônibus: chega antes de você conseguir andar até o ponto?
+      const naoDa = eta && !n && eta.minutos + 1 < opcao.peInicio;
+      const marca = el('div', `onibus${bus.prefixo === proximo ? ' proximo' : ''}${eta ? (naoDa ? ' nao-da' : ' chegando') : ' so-posicao'}`, icone('onibus'),
+        eta && !naoDa && el('i', 'pisca'), eta && el('span', null, naoDa ? `${eta.minutos} min · não dá tempo` : eta.minutos <= 0 ? 'agora' : `${eta.minutos} min`));
+      marca.title = `${t.codigo}, carro ${bus.prefixo}${eta ? `, chega no seu ponto em ${eta.minutos} min${naoDa ? `, antes de você chegar lá (${opcao.peInicio} min a pé)` : ''}` : bus.vindo === false ? ', já passou do seu ponto' : ''}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
       marca.style.zIndex = bus.prefixo === proximo ? '3' : '2';
       marca.onclick = () => {
         if (nav) return mapa.balao(bus, el('div', 'balao-carro', el('b', null, `${t.codigo}, carro ${bus.prefixo}`), el('small', null, marca.title)));
