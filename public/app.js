@@ -304,7 +304,7 @@ $('gps').onclick = async () => {
     definir('de', { nome: ONDE_ESTOU, lat: p.lat, lon: p.lon });
     estado('');
     ligarGps();
-    if (p.precisao > 60) dica(`Seu aparelho informou a posição com erro de até ${Math.round(p.precisao)} m. Arraste o pino se precisar.`, 8000);
+    if (p.precisao > 60) dica(`Seu aparelho informou a posição com erro de até ${Math.round(p.precisao)} m. Se o pino estiver errado, segure o dedo no lugar certo do mapa.`, 8000);
   } catch { estado(SEM_GPS, true); }
 };
 $('botao-eu').onclick = async () => {
@@ -451,8 +451,9 @@ function dadosDe(t) {
   if (t.modo !== 'onibus') return undefined;
   const vivo = vivos.get(chave(t));
   if (vivo?.chegadas.length || !t.programados) return vivo;
-  const passou = (Date.now() - planejadoEm) / 60000;
-  const chegadas = t.programados.map((m) => ({ minutos: Math.round(m - passou), horario: relogio(planejadoEm + m * 60000), fonte: 'programado' }))
+  const base = viagem?.agendada || planejadoEm;
+  const passou = viagem?.agendada ? 0 : (Date.now() - planejadoEm) / 60000;
+  const chegadas = t.programados.map((m) => ({ minutos: Math.round(m - passou), horario: relogio(base + m * 60000), fonte: 'programado' }))
     .filter((c) => c.minutos >= 0);
   return { veiculos: vivo?.veiculos || [], chegadas };
 }
@@ -707,17 +708,22 @@ function desenhar(mover = false) {
   if (nav) desenharPasso();
 }
 
-let marcas = [];
+let marcas = [], marcasOnibus = [], desenhoAtual = '';
 function limparDesenho() {
   mapa?.rota([], []);
-  for (const m of marcas) m.remove();
-  marcas = [];
+  for (const m of [...marcas, ...marcasOnibus]) m.remove();
+  marcas = []; marcasOnibus = []; desenhoAtual = '';
 }
 
 function desenharMapa(i, mover) {
   const opcao = opcoes[i];
   if (!mapa || !opcao) return;
-  limparDesenho();
+  // a rota e os rótulos só mudam quando muda a opção, o caminho a pé ou a camada de pontos
+  const assinatura = [rodada, i, verPontos, ...pernas(opcao).map((p) => caminhos.has(p.id))].join('|');
+  const refazer = assinatura !== desenhoAtual;
+  if (refazer) { limparDesenho(); desenhoAtual = assinatura; }
+  for (const m of marcasOnibus) m.remove();
+  marcasOnibus = [];
   const linhas = [], paradas = [], area = [viagem.de, viagem.para];
   for (const perna of pernas(opcao)) {
     const antes = perna.n === 'fim' ? opcao.peFim : opcao.trechos[perna.n].peAntes;
@@ -732,7 +738,7 @@ function desenharMapa(i, mover) {
       if (ponta || verPontos) paradas.push({ ...p, cor, ponta });
     });
     for (const [p, texto] of [[t.embarque, n ? `Pegue ${t.codigo}` : 'Embarque'], [t.desembarque, n < opcao.trechos.length - 1 ? 'Troque' : 'Desça']]) {
-      if (n && p === t.embarque && !t.peAntes) continue;
+      if (!refazer || (n && p === t.embarque && !t.peAntes)) continue;
       marcas.push(mapa.marcador(el('div', 'rotulo-parada', texto), p, { anchor: 'bottom', offset: [0, -10] }));
     }
     const dados = dadosDe(t);
@@ -753,11 +759,14 @@ function desenharMapa(i, mover) {
         eta && el('i', 'pisca'), eta && el('span', null, eta.minutos <= 0 ? 'agora' : `${eta.minutos} min`));
       marca.title = `${t.codigo}, carro ${bus.prefixo}${eta ? `, chega no seu ponto em ${eta.minutos} min` : bus.vindo === false ? ', já passou do seu ponto' : ''}${bus.acessivel ? ', com acesso para cadeira de rodas' : ''}`;
       marca.style.zIndex = bus.prefixo === proximo ? '3' : '2';
-      marca.onclick = () => abrirLinha({ r: t.linha, d: t.sentido, p: t.padrao, parada: t.embarque.id, foco: bus.prefixo });
-      marcas.push(mapa.marcador(marca, bus));
+      marca.onclick = () => {
+        if (nav) return mapa.balao(bus, el('div', 'balao-carro', el('b', null, `${t.codigo}, carro ${bus.prefixo}`), el('small', null, marca.title)));
+        abrirLinha({ r: t.linha, d: t.sentido, p: t.padrao, parada: t.embarque.id, foco: bus.prefixo });
+      };
+      marcasOnibus.push(mapa.marcador(marca, bus));
     }
   });
-  mapa.rota(linhas, paradas);
+  if (refazer) mapa.rota(linhas, paradas);
   if (!opcao.medida) medirCaminhada(rodada, i);
   areaRota = area;
   if (mover) enquadrar(area, 17);
@@ -862,7 +871,7 @@ function desenharPasso() {
   $('nav-sub').textContent = sub;
   $('nav-proximo').textContent = acao;
   const info = resumo(opcao, dadosDe(opcao.trechos[0]));
-  $('nav-chegada').textContent = passo.tipo === 'chegou' ? 'Boa viagem concluída' : `Chega por volta de ${relogio(planejadoEm + info.total * 60000)}`;
+  $('nav-chegada').textContent = passo.tipo === 'chegou' ? 'Boa viagem concluída' : `Chega por volta de ${relogio(Date.now() + info.total * 60000)}`;
   $('nav-passo').textContent = `Passo ${nav.i + 1} de ${nav.lista.length}`;
 }
 
@@ -1231,6 +1240,9 @@ function fecharPonto() {
 async function carregarPonto(p) {
   fecharPonto();
   const meu = ++pedidoPonto;
+  // os ônibus da rota saem do mapa: aqui aparecem os que chegam neste ponto
+  for (const m of marcasOnibus) m.remove();
+  marcasOnibus = [];
   pontoAberto = { ...p, carros: new Map(), timer: null, ficha: null, enquadrou: false };
   $('ponto-topo').replaceChildren(el('b', null, nomeParada(p)), el('small', null, 'Abrindo o ponto...'));
   $('acoes-ponto').replaceChildren(...botoesIr(p), botaoRua(p));
