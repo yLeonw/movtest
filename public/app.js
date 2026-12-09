@@ -419,6 +419,8 @@ const chave = (t) => (t.operadora === 'emtu' ? `E~${t.padrao}~${t.embarque.id}~$
 /** Quem usa não precisa saber de qual serviço veio o erro; o código ajuda a descobrir o motivo */
 function semNomes(erro) {
   console.warn(erro);
+  if (/timeout|aborted|demorou/i.test(erro)) return 'O ônibus ao vivo demorou a responder. Tentando de novo em instantes.';
+  if (/failed to fetch|network|sem conexão/i.test(erro)) return 'Sem conexão. Tentando de novo em instantes.';
   if (!/APILIB|SPTrans|autenticar/i.test(erro)) return `${erro.replace(/\.$/, '')}.`;
   const codigo = /HTTP (\d+)/.exec(erro)?.[1];
   return `Ônibus ao vivo indisponível agora${codigo ? ` (código ${codigo})` : ''}.`;
