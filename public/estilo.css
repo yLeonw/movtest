@@ -437,3 +437,8 @@ body[data-agendado="1"] #iniciar, body[data-agendado="1"] #vigiar { display: non
 .balao-carro small { display: block; }
 #teste-saida { white-space: pre-wrap; font-size: 11px; background: var(--nevoa); padding: 10px; border-radius: 10px; margin: 8px 0; }
 footer #testar { width: 100%; margin: 8px 0 0; }
+
+/* a tela do app não amplia com dois dedos nem com dois toques; só o mapa dá zoom */
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+button, a, input, select, label { touch-action: manipulation; }
+#mapa, #mapa * { touch-action: none; }

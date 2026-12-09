@@ -79,6 +79,10 @@ public class Principal extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
+        // a página não amplia com dois dedos: quem dá zoom é o mapa
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
         s.setUserAgentString(s.getUserAgentString() + " MovTestApp/1.0");
         tela.addJavascriptInterface(new Ponte(), "MovTestApp");
         tela.setWebViewClient(new Paginas());
