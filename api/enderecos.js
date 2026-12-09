@@ -7,6 +7,7 @@ export default async function handler(req, res) {
   const busca = new URL(req.url, 'http://x').searchParams;
   const q = (busca.get('q') || '').slice(0, 80);
   res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'public, max-age=3600, s-maxage=86400');
   // ?fora=1: a reserva pela TomTom, quando o mapa aberto não respondeu
   if (busca.get('fora') === '1') {
     const [lat, lon] = (busca.get('perto') || '').split(',').map(Number);

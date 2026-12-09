@@ -174,3 +174,32 @@ test('GPS atrasado: o ônibus anda no trajeto pelo tempo que passou; hora da EMT
   assert.equal(horaSP('2026-12-08 21:40:00'), '2026-12-09T00:40:00.000Z');
   assert.equal(horaSP('2026-12-08T21:40:00Z'), '2026-12-08T21:40:00.000Z');
 });
+
+test('banco compartilhado: só um busca, os outros reaproveitam; sem banco passa direto', async () => {
+  const { createServer } = await import('node:http');
+  const { lembrar } = await import('../lib/compartilhado.js');
+  const banco = new Map();
+  const srv = createServer((req, res) => {
+    let corpo = '';
+    req.on('data', (d) => { corpo += d; });
+    req.on('end', () => {
+      const [cmd, k, v, ...resto] = JSON.parse(corpo);
+      let result = null;
+      if (cmd === 'GET') result = banco.get(k) ?? null;
+      else if (cmd === 'SET') { if (resto.includes('NX') && banco.has(k)) result = null; else { banco.set(k, v); result = 'OK'; } }
+      else if (cmd === 'DEL') { banco.delete(k); result = 1; }
+      res.end(JSON.stringify({ result }));
+    });
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const antes = { ...process.env };
+  let buscas = 0;
+  const buscar = async () => { buscas++; return { n: buscas }; };
+  try {
+    assert.deepEqual(await lembrar('x', 10, buscar), { n: 1 }); // sem banco
+    process.env.KV_REST_API_URL = `http://127.0.0.1:${srv.address().port}`; process.env.KV_REST_API_TOKEN = 't';
+    const a = await lembrar('frota', 10, buscar);
+    const b = await lembrar('frota', 10, buscar);
+    assert.deepEqual([a, b, buscas], [{ n: 2 }, { n: 2 }, 2]);
+  } finally { srv.close(); process.env = antes; }
+});

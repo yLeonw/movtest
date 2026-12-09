@@ -18,7 +18,8 @@ function lerItem(texto) {
 
 export default async function handler(req, res) {
   res.setHeader('content-type', 'application/json; charset=utf-8');
-  res.setHeader('cache-control', 'no-store');
+  // a mesma consulta em poucos segundos sai pronta da CDN, sem chegar ao servidor
+  res.setHeader('cache-control', 'public, max-age=0, s-maxage=8, stale-while-revalidate=6');
   const semToken = !temToken();
   const itens = new URL(req.url, 'http://x').searchParams.getAll('i').slice(0, 16).map(lerItem)
     // sem chave da SPTrans ainda dá para rastrear a EMTU

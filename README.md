@@ -12,6 +12,13 @@ Rotas de ônibus em São Paulo e região, com os ônibus ao vivo no mapa. Funcio
 - Acompanhamento passo a passo e notificações ("hora de sair", "ônibus chegando", "desça na próxima parada").
 - Trânsito (TomTom) e avisos das próprias pessoas (acidente, buraco, alagamento...).
 
+## Endereço do site
+
+https://movteste.vercel.app — o APK sem chaves (`android/gerar-apk.sh https://movteste.vercel.app`) abre este site.
+
+Com o Upstash ligado ao projeto (Storage → Upstash), a frota da cidade, os acidentes e o trânsito medido
+ficam guardados no banco e são divididos entre todos: a cota das chaves gasta pelo relógio, não pelo número de pessoas.
+
 ## Publicar na Vercel (passo a passo)
 
 1. Coloque o projeto num repositório do GitHub (privado serve).

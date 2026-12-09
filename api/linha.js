@@ -11,6 +11,8 @@ import { emtuLigada } from '../lib/emtu.js';
 export default async function handler(req, res) {
   const q = new URL(req.url, 'http://x').searchParams;
   res.setHeader('content-type', 'application/json; charset=utf-8');
+  // horários, paradas e busca de linha mudam pouco: guardados por 10 min na CDN
+  res.setHeader('cache-control', 'public, max-age=60, s-maxage=600');
   const responder = (corpo, status = 200) => { res.statusCode = status; res.end(JSON.stringify(corpo)); };
   try {
     const perto = q.get('perto');
@@ -25,7 +27,7 @@ export default async function handler(req, res) {
       const si = /^[\w.-]{1,32}$/.test(ponto) ? paradaPorId(rede(), ponto) : null;
       if (si == null) return responder({ erro: 'Ponto não encontrado.' }, 404);
       if (!q.get('vivo')) return responder(fichaPonto(rede(), si));
-      res.setHeader('cache-control', 'no-store');
+      res.setHeader('cache-control', 'public, max-age=0, s-maxage=8, stale-while-revalidate=6');
       const capital = temToken(), emtu = emtuLigada();
       if (!capital && !emtu) return responder({ linhas: [], desligado: true });
       return responder(await pontoAgora(rede(), si, { capital, emtu }));
@@ -34,7 +36,7 @@ export default async function handler(req, res) {
     const pi = /^[\w.-]{1,40}$/.test(r) ? achar(rede(), r, d, Number(q.get('p') ?? -1)) : null;
     if (pi == null) return responder({ erro: 'Linha não encontrada.' }, 404);
     if (!q.get('vivo')) return responder(ficha(rede(), pi));
-    res.setHeader('cache-control', 'no-store');
+    res.setHeader('cache-control', 'public, max-age=0, s-maxage=8, stale-while-revalidate=6');
     const emtu = rede().rotas[rede().padroes[pi].r].op === 'emtu';
     if (emtu ? !emtuLigada() : !temToken()) return responder({ veiculos: [], desligado: true });
     const parada = /^[\w.-]{1,32}$/.test(q.get('parada') || '') ? q.get('parada') : null;
